@@ -16,7 +16,7 @@ function api(path) {
   const clone = join(clones, m[1].toLowerCase().replace('/', '--'));
   if (!existsSync(clone)) return [404, {}];
   const full = readFileSync(join(clone, 'full.name'), 'utf8').trim(), branch = git('symbolic-ref', '--short', 'HEAD').trim(), rest = m[2];
-  if (!rest) return [200, { full_name: full, description: 'A page for tests', stargazers_count: 3, forks_count: 1, subscribers_count: 2, open_issues_count: 0, default_branch: branch, license: licensed ? { spdx_id: 'MIT', name: 'MIT License' } : null, size: 9, topics: [] }];
+  if (!rest) return [200, { full_name: full, description: 'A page for tests', stargazers_count: 13_200, forks_count: 13_900, subscribers_count: 1_234, open_issues_count: 0, default_branch: branch, license: licensed ? { spdx_id: 'MIT', name: 'MIT License' } : null, size: 9, topics: [] }];
   if (rest.startsWith('/git/trees')) return [200, { tree: git('ls-tree', '-r', '-t', '-l', '-z', 'HEAD').split('\0').filter(Boolean).map((l) => { const [, type, size, p] = /^\d+ (\w+) \w+\s+(\S+)\t([\s\S]+)$/.exec(l); return { path: p, type, size: Number(size) || undefined }; }) }];
   if (rest.startsWith('/commits')) return [200, [{ sha: git('rev-parse', 'HEAD').trim(), author: { login: full.split('/')[0] }, commit: { message: git('log', '-1', '--format=%s').trim(), author: { name: 'x', date: git('log', '-1', '--format=%aI').trim() } } }]];
   if (rest.startsWith('/languages')) return [200, { HTML: 900, CSS: 300, JavaScript: 2000 }];
@@ -110,6 +110,7 @@ const AI = `<script>addEventListener('message',(e)=>{const d=e.data,say=(m)=>e.s
     await page.goBack(); await page.waitForSelector('.files'); await page.click('.badge'); await calm(); await shot('plain-ware');
     const app = () => page.frames().find((f) => /\/_\/run\//.test(f.url())) || page.frames()[1];
     ok(`${size}: the badge opens the app`, /\/ware$/.test(page.url()) && (await app().locator('body').innerText()).includes('Hello'));
+    ok(`${size}: its keys go to the app at once`, await page.evaluate(() => document.activeElement?.id) === 'app');
     answers.push({ type: 'bw-done', reply: 'It says Good evening now.\n<<<<<<< index.html\n        <h1>Hello</h1>\n=======\n        <h1>Good evening</h1>\n>>>>>>>' });
     const marks = () => page.locator('wikiware-story-marks').count(), seen = () => page.evaluate(() => document.documentElement.hasAttribute('data-story')), inApp = () => app().locator('wikiware-story-marks').count();
     ok(`${size}: an app without a change has no question mark`, !await seen());

@@ -2,10 +2,11 @@
  * check.js: whether a repository can run on wikiware.me, and how. Technical grounds only; a missing licence fails nobody.
  * The page asks it in the visitor's browser, and test/judge.mjs asks it about the random draw, so both give the same answer.
  *
- *   await check({ repo, paths, read, known })  ->  { how: 'page', page } | { how: 'recipe' | 'live', ...known } | { how: null, why }
+ *   await check({ repo, paths, read, known })  ->  { how: 'page', page } | { how: 'recipe' | 'live', ...known } | { how: null, kind, why }
  *
  *   paths   every file of the repository
  *   read    async (path) -> its text
+ *   kind    the reason in one word, a key of WHY: 'build' and 'source' are what a build step could open
  *   known   what somebody already prepared for this repository (apps.json), if anything
  */
 const NOT_ITS_OWN = /(^|\/)(node_modules|vendor|bower_components|\.venv\w*|venv|site-packages|\.git)\//;
@@ -33,23 +34,22 @@ function hitch(page, html, has) {
   const own = scriptsOf(html).filter((s) => at(s));
   if (own.some((s) => /\.(tsx?|jsx|vue|svelte)$/i.test(at(s)))) return 'build';
   if (own.some((s) => /socket\.io/.test(s))) return 'server';
-  if (own.length && own.every((s) => !has.has(at(s)))) return 'missing';
+  const maps = /<script\b[^>]*type\s*=\s*["']?importmap[^>]*>([\s\S]*?)<\/script>/i.exec(html)?.[1] || '';
+  if ([...maps.matchAll(/:\s*"([^"]*node_modules\/[^"]*[^"/])"/g)].some(([, to]) => at(to) && !has.has(at(to)))) return 'missing';
+  const gone = own.filter((s) => !has.has(at(s)));
+  if (gone.length && (gone.length === own.length || gone.some((s) => /(^|\/)(lib|dist|build|node_modules|bower_components)\//.test(at(s))))) return 'missing';   // the second: made by a build, or fetched by one
   const text = html.replace(/<(script|style)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->|<head\b[\s\S]*?<\/head>/gi, ' ').replace(/<(img|canvas|svg|video|input|button|iframe)\b/gi, ' x ').replace(/<[^>]*>/g, ' ').trim();
   if (!text && !/<script\b/i.test(html)) return 'empty';
   return '';
 }
 
-const KINDS = [
-  [/(^|\/)(ProjectSettings\/|.*\.unity$)/, 'It is a Unity game, which needs the Unity editor to become something that a browser can run.'],
-  [/\.(uproject|uasset)$/, 'It is an Unreal Engine project, which runs on a computer and not in a browser.'],
-  [/(^|\/)(AndroidManifest\.xml|build\.gradle(\.kts)?)$/, 'It is an Android app, which runs on a phone and not in a browser.'],
-  [/\.(xcodeproj\/|storyboard$)/, 'It is an app for iPhone or Mac, which does not run in a browser.'],
-  [/\.php$/, 'Its pages are made by a server with PHP. wikiware.me runs only what a browser can.'],
-  [/\.ipynb$/, 'It is a notebook, to be run with Python. There is no page to open.'],
-  [/\.py$/, 'It is written in Python and has no page that a browser could open by itself.'],
-  [/\.(java|kt|cs|cpp|cc|c|h|go|rs|cr|rb|swift|m|scala)$/, 'It is a program for a computer or a server, with no page to open in a browser.'],
-  [/\.(ya?ml|tf|toml|lock|tgz)$/, 'It holds settings for other software, with no page to open in a browser.'],
-];
+// Beside what a repository is for: these folders say nothing about what it is.
+const ASIDE = /(^|\/)(\.[^/]+|[\w-]*tests?|__\w+__|spec|e2e|[\w-]*fixtures?|docs?|examples?|samples?|demos?|templates?|template-[\w-]+|playgrounds?|sandbox|[\w-]*bench[\w-]*|perf|deps|third[_-]party|external|tools|scripts|build|[\w-]*dev|dev-[\w-]+|devtools|[\w-]+-private)\//i;
+// The language with the most files is what the repository is written in.
+const TONGUES = [['JavaScript', /\.([cm]?jsx?|vue|svelte)$/], ['TypeScript', /\.[cm]?tsx?$/], ['Python', /\.py$/], ['PHP', /\.php$/], ['Java', /\.java$/], ['Kotlin', /\.kt$/], ['C#', /\.cs$/], ['C++', /\.(cpp|cc|cxx|hpp)$/], ['C', /\.c$/],
+  ['Go', /\.go$/], ['Rust', /\.rs$/], ['Ruby', /\.rb$/], ['Swift', /\.swift$/], ['Objective-C', /\.mm?$/], ['Scala', /\.scala$/], ['Dart', /\.dart$/], ['Crystal', /\.cr$/], ['shell script', /\.(sh|bash|zsh|ps1|bat)$/]];
+const most = (paths) => TONGUES.map(([name, rule]) => [paths.filter((p) => rule.test(p)).length, name]).sort((a, b) => b[0] - a[0])[0];
+
 const WHY = {
   template: 'Its page is filled in by a server. wikiware.me runs only what a browser can.',
   signin: 'It opens with a password field. A sign-in needs a server of its own, and wikiware.me never asks anybody for a password.',
@@ -57,7 +57,77 @@ const WHY = {
   build: 'It is a web app that has to be built from its source first. wikiware.me can\u2019t do that yet.',
   missing: 'Its page needs scripts that are not in the repository.',
   empty: 'Its page is empty.',
+  extension: 'It is a browser extension, which works only inside a browser\u2019s own window.',
+  words: 'It is something to read or to look at, with no app in it.',
+  folders: 'It has pages in several places, and wikiware.me can\u2019t tell which of them to open.',
+  desktop: 'It is a program for a computer, which opens a window of its own and not a page in a browser.',
+  parts: 'It is code for other programs to use, with no page of its own.',
+  source: 'It has to be built from its source first. wikiware.me can\u2019t do that yet.',
+  unity: 'It is a Unity game, which needs the Unity editor to become something that a browser can run.',
+  unreal: 'It is an Unreal Engine project, which runs on a computer and not in a browser.',
+  android: 'It is an Android app, which runs on a phone and not in a browser.',
+  apple: 'It is an app for iPhone or Mac, which does not run in a browser.',
+  php: 'It is written in PHP, which runs on a server. wikiware.me runs only what a browser can.',
+  notebook: 'It is a notebook, to be run with Python. There is no page to open.',
+  settings: 'It holds settings for other software, with no page to open in a browser.',
+  none: 'There is no page in it that a browser could open.',
 };
+
+/** Whether the page's modules, followed a few files deep, ask for what only a build gives them: a package by its name, or a file that is no JavaScript. */
+async function unbuilt(page, html, has, read) {
+  if (/<script\b[^>]*type\s*=\s*["']?importmap/i.test(html)) return false;
+  const root = folderOf(page), wanted = [...html.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]).filter((tag) => /type\s*=\s*["']?module/i.test(tag)).flatMap(scriptsOf).map((to) => resolve(page, to, root)), seen = new Set();
+  // The modules written in the page itself come first, under the page's own name.
+  const inside = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([, tag]) => /type\s*=\s*["']?module/i.test(tag) && !/\bsrc\s*=/i.test(tag)).map((m) => m[2]).join('\n');
+  if (inside.trim()) wanted.unshift(page);
+  while (wanted.length && seen.size < 12) {
+    const path = wanted.shift();
+    if (!has.has(path) || seen.has(path)) continue;
+    seen.add(path);
+    const code = (path === page ? inside : await read(path)).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+    for (const [, to, how] of code.matchAll(/^\s*(?:import|export)\b(?:[\w\s{},*$]*?\bfrom)?\s*["']([^"'\n]+)["'](\s*with\b)?/gm)) {
+      if (/^(https?:)?\/\//.test(to)) continue;
+      if (!/^\.{0,2}\//.test(to) || /\.(tsx?|jsx|vue|svelte|css|s[ac]ss|less|svg|png)$/i.test(to) || (/\.json$/i.test(to) && !how)) return true;
+      const at = resolve(path, to, root);
+      if (!has.has(at)) return true;   // "./app" for app.js is a build's shorthand too
+      wanted.push(at);
+    }
+  }
+  return false;
+}
+
+/** Why a repository without a page to open has none. Says only what its files show; where they show little, only the language. */
+async function reason(own, has, read) {
+  const main = own.filter((p) => !ASIDE.test(p)), files = main.length ? main : own, near = (rule, deep) => files.filter((p) => rule.test(p) && p.split('/').length <= deep);
+  const json = async (p) => { try { return JSON.parse(await read(p)) || {}; } catch { return {}; } };
+  for (const p of own.filter((p) => /^((src|source|app|extension|chrome|public|dist|platform\/\w+)\/)?manifest\.json$/.test(p)).slice(0, 4)) if ((await json(p)).manifest_version) return 'extension';
+  if (near(/(^|\/)ProjectSettings\/|\.unity$/, 9).length) return 'unity';
+  if (near(/\.(uproject|uasset)$/, 9).length) return 'unreal';
+  const [n, tongue] = most(files)[0] ? most(files) : most(own), books = files.filter((p) => /\.ipynb$/.test(p)).length;
+  const words = (list) => list.every((p) => /(^|\/)\./.test(p) || /(^|\/)(readme|licen[cs]e|copying|authors|contributing)[^/]*$/i.test(p) || /\.(md|rst|txt|png|jpe?g|gif|svg|webp|ai|sketch|zip|pdf|docx?)$/i.test(p));
+  // A long list to read stays one when a few scripts look after it.
+  if (words(own) || (main.length && words(main) && (await read(own.find((p) => /^readme\.md$/i.test(p)) || '')).length > 40_000)) return 'words';
+  if (books && books >= n) return 'notebook';
+  if (/^(Java|Kotlin)$/.test(tongue) && n && near(/(^|\/)AndroidManifest\.xml$/, 9).length) return 'android';
+  if (/^(Swift|Objective-C)$/.test(tongue) && n && own.some((p) => /\.(xcodeproj\/|storyboard$)/.test(p))) return 'apple';
+  if (n && tongue === 'PHP') return 'php';
+  if (/Script$/.test(tongue)) {
+    const pages = files.filter((p) => /(^|\/)index\.html?$/i.test(p) && p.split('/').length <= 6).sort((a, b) => a.split('/').length - b.split('/').length).slice(0, 4), found = [];
+    for (const p of pages) { const html = await read(p); found.push(hitch(p, html, has) || (await unbuilt(p, html, has, read) ? 'build' : '')); }
+    const pack = has.has('package.json') ? await json('package.json') : null;
+    if (pack) {
+      if (Object.values(pack.scripts || {}).some((line) => /^electron\b|electron-(builder|forge|packager)/.test(line))) return 'desktop';
+      if (!pages.length && !pack.private && !pack.bin && ['files', 'exports', 'module', 'types', 'typings', 'publishConfig'].some((k) => pack[k])) return 'parts';
+      if (found.includes('build')) return 'build';
+      if (pack.scripts?.build || tongue === 'TypeScript') return 'source';
+    } else if (found.includes('build')) return 'build';
+    if (n && found.includes('')) return 'folders';
+  }
+  if (n) return `It is written in ${tongue} and has no page that a browser could open by itself.`;
+  return own.some((p) => /\.(ya?ml|tf|toml|lock|tgz)$/.test(p)) ? 'settings' : 'none';
+}
+
+const no = (kind) => ({ how: null, kind: WHY[kind] ? kind : 'program', why: WHY[kind] || kind });
 
 export async function check({ paths, read, known }) {
   if (paths.some((p) => p === OFF)) return { how: null, off: true, why: 'Its maker has asked wikiware.me to leave it out.' };
@@ -71,17 +141,13 @@ export async function check({ paths, read, known }) {
   const top = first.length || program ? [] : await Promise.all(pages.filter((p) => !p.includes('/') && !/^404\.html?$/i.test(p)).slice(0, 8).map(async (p) => [p, (await read(p)).length]));
   let worst = '';
   for (const page of [...first, ...top.sort((a, b) => b[1] - a[1]).map(([p]) => p)].slice(0, 8)) {
-    const html = await read(page), found = html.trim() ? hitch(page, html, has) : 'empty';
+    const html = await read(page), found = !html.trim() ? 'empty' : hitch(page, html, has) || (await unbuilt(page, html, has, read) ? 'build' : '');
     if (!found) return { how: 'page', page };
     worst ||= found;
   }
-  if (worst) return { how: null, why: WHY[worst] };
-  if (own.some((p) => /(^|\/)manifest\.json$/.test(p)) && pages.some((p) => /popup/.test(p))) return { how: null, why: 'It is a browser extension, which works only inside another site.' };
-  if (own.every((p) => /(^|\/)(readme|licen[cs]e|\.git\w+)[^/]*$/i.test(p) || /\.(md|txt|png|jpe?g|zip|pdf)$/i.test(p))) return { how: null, why: 'There is no software in it, only text or pictures.' };
-  if (has.has('package.json')) return { how: null, why: 'It is a program for Node.js, with no page that a browser could open by itself.' };
-  // The first four say it with one file. Of the languages, the one with the most files is what the repository is.
-  const sure = KINDS.slice(0, 4).find(([rule]) => own.some((p) => rule.test(p))), most = KINDS.slice(4).map(([rule, why]) => [own.filter((p) => rule.test(p)).length, why]).sort((a, b) => b[0] - a[0])[0];
-  return { how: null, why: sure?.[1] || (most[0] ? most[1] : 'There is no page in it that a browser could open.') };
+  if (worst) return no(worst);
+  const why = await reason(own, has, read);
+  return no(why);
 }
 
 /** The text files that a page uses, itself first: what runs, and what a visitor may change. `read` gives undefined for a file that isn't there. */

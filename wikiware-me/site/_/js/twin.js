@@ -55,6 +55,14 @@ export function stemOf(typed) {
 const plainMeta = (m) => ({ full: m.full_name, about: m.description, stars: m.stargazers_count, forks: m.forks_count, watching: m.subscribers_count, issues: m.open_issues_count, home: m.homepage, branch: m.default_branch,
   licence: m.license ? { id: m.license.spdx_id, name: m.license.name } : null, archived: m.archived, topics: m.topics || [], fork: m.parent?.full_name || '', pushed: m.pushed_at });
 
+/** The letters of the whole license, however it is laid out. GitHub gives up on one that was turned into Markdown; with anything added or left out, it stays unknown here too. */
+const WHOLE = [['GPL-3.0', 'GNU General Public License v3.0', /^gnugeneralpubliclicenseversion329june2007/, 27_523], ['GPL-2.0', 'GNU General Public License v2.0', /^(the)?gnugeneralpubliclicense.{0,40}version2june1991/, 14_057], ['Apache-2.0', 'Apache License 2.0', /^apachelicenseversion20january2004/, 8_291]];
+export function licenceOf(text) {
+  const plain = text.replace(/&\w+;|<[^>]*>/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''), long = plain.replace(/\d/g, '').length;
+  const found = WHOLE.find(([, , starts, letters]) => starts.test(plain) && Math.abs(long - letters) < 60);
+  return found ? { id: found[0], name: found[1] } : null;
+}
+
 let apps = null;
 export const known = async (stem) => (await (apps ||= own('/_/apps.json')))?.[stem.toLowerCase()];
 
@@ -73,7 +81,9 @@ async function fresh(stem, what, kept) {
   if (!found) return { stem: meta.full, sha: '', meta, tree: [], known: what };
   // The tree's own name is not a commit's: the newest commit is asked for, so that files are read as of one moment.
   const newest = await ask(`/repos/${meta.full}/commits?per_page=1`, { count: true });
-  return { stem: meta.full, sha: newest.list[0]?.sha || meta.branch, meta, known: what, cut: found.truncated,
+  const sha = newest.list[0]?.sha || meta.branch, law = meta.licence?.id === 'NOASSERTION' && found.tree.find((f) => f.type === 'blob' && /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f.path));
+  if (law) meta.licence = licenceOf(await textOf({ stem: meta.full, sha }, law.path) || '') || meta.licence;
+  return { stem: meta.full, sha, meta, known: what, cut: found.truncated,
     tree: found.tree.map((f) => ({ path: f.path, dir: f.type === 'tree', size: f.size, link: f.type === 'commit' })),
     commits: newest.n, last: newest.list[0] && { sha: newest.list[0].sha, by: newest.list[0].author?.login || newest.list[0].commit.author.name, what: newest.list[0].commit.message.split('\n')[0], at: newest.list[0].commit.author.date } };
 }

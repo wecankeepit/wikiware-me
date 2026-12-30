@@ -15,7 +15,8 @@ The rules are marked **decided** or **suggested**. A suggested rule is a proposa
 3. If not, the address ends in *-inspired* and the software is newly written, so that there is no copy. *Decided.*
 4. Up to four repositories can be put together into one new app. *Several: decided. Four: suggested.* An AI gives it its name and address. *Decided.*
 5. [wikiware.me/sitemap](/sitemap) lists every repository that was opened here, the latest activity first. It never says who opened it. *Decided.*
-6. A maker who doesn't want a page can say so with an empty file named *.nowikiware* in the repository. *Suggested.*
+6. Visits to wikiware.me are counted. Only the number for each day is kept, and it is shown to everyone on [wecankeepit.org](https://wecankeepit.org/wikiware-me). It says nothing about who came or what they opened. *Suggested.*
+7. A maker who doesn't want a page can say so with an empty file named *.nowikiware* in the repository. *Suggested.*
 
 ## How new apps are written
 

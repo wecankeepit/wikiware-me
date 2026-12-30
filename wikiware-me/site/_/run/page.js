@@ -93,10 +93,15 @@
     if (!HTMLImageElement.prototype.__held) {
       HTMLImageElement.prototype.__held = true;
       Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, set(to) { src.set.call(this, media(now, String(to))); } });
+      // The same when it is set as an attribute, and the page reads back what it wrote.
+      const own = HTMLImageElement.prototype, put = Element.prototype.setAttribute, get = Element.prototype.getAttribute, wrote = new WeakMap(), is = (name) => String(name).toLowerCase() === 'src';
+      own.setAttribute = function (name, to) { if (is(name)) wrote.set(this, [String(to), media(now, String(to))]); return put.call(this, name, is(name) ? wrote.get(this)[1] : to); };
+      own.getAttribute = function (name) { const at = get.call(this, name), w = is(name) && wrote.get(this); return w && w[1] === at ? w[0] : at; };
     }
     addEventListener('error', (e) => { if (e.message) tell('error', { text: String(e.message).slice(0, 600), early: false }); });
     addEventListener('unhandledrejection', (e) => tell('error', { text: String(e.reason?.message || e.reason).slice(0, 600), early: false }));
     addEventListener('message', hear);
+    addEventListener('pointerdown', () => { if (!document.hasFocus()) window.focus(); }, true);   // a game that swallows the press would never get the keys
     addEventListener('click', (e) => {
       const on = e.target.closest?.('button,a,[role=button],summary,input[type=range],input[type=checkbox],input[type=submit]');
       if (on) tell('press', { text: (on.innerText || on.value || on.getAttribute('aria-label') || on.type || '').trim().slice(0, 40) });

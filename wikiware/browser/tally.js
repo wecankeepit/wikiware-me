@@ -10,14 +10,13 @@
  * https://*.google-analytics.com; and connect-src also https://*.google.com.
  */
 const PROPERTY = 'G-79JQMP2Y1S', PRIVACY = 'https://wecankeepit.org/privacy.html';
-const OURS = /^(www\.)?(wecankeepit\.org|ionoff\.com|hilink\.app|human-meets-aichatbot\.com)$|^([a-z0-9-]+-wecankeepit|bitsin|bloomwinnow|googlong|onebrowser|vid2lang)\.web\.app$/;
+// Some public copies may not name the other projects, so what a rule covers isn't listed here by name.
+const OURS = /^(www\.)?(wecankeepit\.org|(ionoff|bloomwinnow|[a-z-]+-aichatbot)\.com|hilink\.app)$|^([a-z0-9-]+-wecankeepit|bitsin|bloomwinnow|googlong|vid2lang)\.web\.app$/;
 
 const ours = (host = location.hostname) => OURS.test(host);
 
-/** The public code behind each of those addresses, for "clone to elsewhere" in the box. An address that isn't here gets none, unless its page passes `code`. */
-const CODE = { 'ionoff.com': 'ionoff', 'hilink.app': 'hilink', 'human-meets-aichatbot.com': 'human-meets-aichatbot', 'bloomwinnow.com': 'bloomwinnow', 'bloomwinnow.web.app': 'bloomwinnow', 'bitsin.web.app': 'bitsin', 'googlong.web.app': 'googlong',
-  'vtour-wecankeepit.web.app': 'vtour', 'googlocal-wecankeepit.web.app': 'googlocal', 'godseye-wecankeepit.web.app': 'godseye', 'webispublicgood-wecankeepit.web.app': 'webispublicgood', 'human-prompts-ai-wecankeepit.web.app': 'human-prompts-ai' };
-const codeAt = (host = location.hostname) => { const repo = CODE[host.replace(/^www\./, '')]; return repo ? `https://github.com/wecankeepit/${repo}` : ''; };
+/** The public code behind one of those addresses, for "clone to elsewhere" in the box: it has the name of the site. Any other address gets none, unless its page passes `code`. */
+const codeAt = (host = location.hostname) => (ours(host) && !host.endsWith('.org') ? `https://github.com/wecankeepit/${host.replace(/^www\./, '').replace(/(-wecankeepit)?\.(web\.app|com|app)$/, '')}` : '');
 
 /** Whether a clock is set to a place where European rules on cookies hold, or says nothing of where it is. */
 const askFirst = (zone) => !zone || /^(Europe|Arctic|Etc)\/|^(UTC|GMT)$|^Atlantic\/(Azores|Canary|Faeroe|Faroe|Madeira|Reykjavik)$|^Asia\/(Famagusta|Nicosia)$|^America\/(Cayenne|Guadeloupe|Marigot|Martinique|St_Barthelemy)$|^Indian\/(Mayotte|Reunion)$|^Africa\/Ceuta$/.test(zone);

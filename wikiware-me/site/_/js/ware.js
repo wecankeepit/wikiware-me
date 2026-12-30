@@ -64,6 +64,8 @@ export async function ware(view, t, how) {
     const { wikiware: kind, text } = e.data;
     if (kind === 1) story?.hear(e.data);
     if (kind === 'hello' && waiting?.files) frame.contentWindow.postMessage({ kind: 'run', files: waiting.files, assets, page: how.page, at: page, raw: rawOf(at) }, '*');
+    // The keys go to the app from the start, unless the visitor is already writing somewhere.
+    if (kind === 'ran' && (!document.activeElement || document.activeElement === document.body)) frame.focus({ preventScroll: true });
     if (kind === 'ran') { if (e.data.page) page = String(e.data.page); if (waiting) waiting.ran?.(); else tell(); }
     if (kind === 'press' && text) note(`Pressed "${String(text).slice(0, 40)}"`);
     if (kind === 'spot') spotted?.(e.data);

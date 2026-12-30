@@ -17,6 +17,7 @@ import { draft } from './drafts.js';
 import { ownAI } from './own.js';
 import { foot, noFoot } from './foot.js';
 import { active, openBranch } from './store.js';
+import { visited } from './wikiware/visited.js';
 
 const view = document.getElementById('view');
 let leave = null, turn = 0, last = null;
@@ -152,3 +153,4 @@ document.addEventListener('click', (e) => {
   e.preventDefault(); visit(a.pathname + a.search); was = location.pathname + location.search;
 });
 show();
+visited('wikiware-me', ['wikiware.me', 'www.wikiware.me', 'wikiware-me.web.app']);

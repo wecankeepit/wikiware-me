@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hormuz Mines</title>
+<style>
+:root{--bg:#07111a;--ink:#e8f2f5;--dim:#9fb7bd;--panel:#0e1b24;--line:#243943;--water:#123a4d;--water2:#17475c;--mine:#d95d5d;--good:#8fd3a8;--bad:#ff8b8b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{display:flex;justify-content:center;align-items:flex-start;padding:10px}
+#app{width:min(980px,100%);display:flex;flex-direction:column;gap:8px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:16px;margin:0;letter-spacing:.08em;text-transform:uppercase;color:#b9d6de}
+h1 span{color:#6fb3c8}
+#status{margin-left:auto;font-size:13px;color:#bcd2d8;background:#0b161d;border:1px solid var(--line);padding:6px 10px;border-radius:6px;white-space:nowrap}
+#bar{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px}
+#counter{font-variant-numeric:tabular-nums;font-size:22px;min-width:64px;text-align:center;background:#050b0f;border:1px solid #000;border-radius:6px;padding:2px 8px;color:#ffd36b}
+#face{width:42px;height:36px;font-size:24px;line-height:1;background:#1d3a46;border:1px solid #3a5d6b;border-radius:6px;color:#fff;cursor:pointer}
+#face:hover{background:#27505f}
+#mode{min-width:104px;height:36px;font-size:13px;background:#1d3a46;border:1px solid #3a5d6b;border-radius:6px;color:#fff;cursor:pointer}
+#mode:hover{background:#27505f}
+#hint{font-size:12px;color:#9fb7bd}
+#wrap{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#0a141a;padding:6px;touch-action:manipulation}
+#board{width:100%;image-rendering:pixelated;display:block;min-width:520px}
+svg text{font-family:ui-monospace,monospace}
+@media (max-width:640px){
+  #status{margin-left:0;width:100%;font-size:12px}
+  #bar{padding:6px;gap:6px}
+  #counter{font-size:18px;min-width:52px}
+  #face{width:36px;height:32px;font-size:20px}
+  #mode{min-width:88px;font-size:12px}
+  #hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Strait of Hormuz <span>Mines</span></h1>
+    <div id="status">Ready. Tap water to begin.</div>
+  </header>
+  <div id="bar">
+    <div id="counter">051</div>
+    <button id="face" title="New game" aria-label="New game">🙂</button>
+    <button id="mode" aria-pressed="false">Flag mode: Off</button>
+    <div id="hint">Right-click / long-press to flag</div>
+  </div>
+  <div id="wrap"><svg id="board" viewBox="0 0 800 540" role="grid" aria-label="Hormuz minesweeper board"></svg></div>
+</div>
+<script>
+(function(){
+"use strict";
+
+/* Map: 22 rows x 32 cols. '#'=land, '~'=water. */
+const MAP=[
+"########################",
+"#~~~~~~~~~~~~~~~########",
+"#~~############~~~~~~~~#",
+"#~~##~~~~~~~~~~##~~~~~~#",
+"#~~##~~~~~~~~~~##~~~~~~#",
+"#~~##~~~~~~~~##~~~~~~~~#",
+"#~~~~~~~####~~~~~~~~~~~#",
+"#~~~~~~~####~~~~~~~~~~~#",
+"#~~~~~##~~~~~~~~~~~~~~~#",
+"#~~~~~##~~~~~~~~~~~~~~~#",
+"#~~~~~##~~~~~~~~~~~~~~~#",
+"#~~~~##~~~~~~~~~~~~~~~~#",
+"#~~~~##~~~~~~~~~~~~~~~~#",
+"#~~~##~~~~~~~~~~~~~~~~~#",
+"#~~~##~~~~~~~~~~~~~~~~~#",
+"#~~##~~~~~~~~~~~~~~####~",
+"#~~##~~~~~~~~~~~####~~~#",
+"#~~##~~~~~~~~~####~~~~~#",
+"#~~~##~~~~~~~####~~~~~~#",
+"#~~~~~####~~~~~~~~~~~~~#",
+"#~~~~~####~~~~~~~~~~~~~#",
+"########################"
+];
+const ROWS=22, COLS=32;
+const land=[]; const water=[];
+for(let r=0;r<ROWS;r++){land[r]=[];water[r]=[];
+  for(let c=0;c<COLS;c++){
+    const isLand=MAP[r][c]==='#';
+    land[r][c]=isLand;
+    if(!isLand) water.push({r,c,idx:water.length});
+  }
+}
+const W=water.length;
+const MINE_COUNT=Math.max(40,Math.floor(W*0.15));
+
+/* geometry */
+const CELL=25, GAP=1, pad=6;
+const VB_W=COLS*CELL+(COLS+1)*GAP+pad*2;
+const VB_H=ROWS*CELL+(ROWS+1)*GAP+pad*2;
+
+const svg=document.getElementById('board');
+const counterEl=document.getElementById('counter');
+const statusEl=document.getElementById('status');
+const faceEl=document.getElementById('face');
+const modeEl=document.getElementById('mode');
+
+let state=null;
+let flagMode=false;
+let firstInput=true;
+let gameOver=false;
+let won=false;
+let revealedMines=[];
+let boomIndex=-1;
+
+function cellRect(r,c){return {x:pad+c*(CELL+GAP)+GAP, y:pad+r*(CELL+GAP)+GAP};}
+
+function drawBoard(){
+  const parts=[];
+  parts.push('<rect width="'+VB_W+'" height="'+VB_H+'" fill="#0a141a"/>');
+  /* stylized land background */
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(land[r][c]){
+      const rc=cellRect(r,c);
+      parts.push('<rect x="'+rc.x+'" y="'+rc.y+'" width="'+CELL+'" height="'+CELL+'" rx="2" fill="#1b2c31" stroke="#2b4148"/>');
+    }
+  }
+  /* water grid */
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(land[r][c]) continue;
+    const rc=cellRect(r,c);
+    parts.push('<rect x="'+rc.x+'" y="'+rc.y+'" width="'+(CELL-GAP)+'" height="'+(CELL-GAP)+'" rx="1" fill="#123a4d" stroke="#1d5568"/>');
+  }
+  svg.innerHTML=parts.join('');
+}
+
+function fmt(n){
+  const v=Math.abs(n);
+  const s=String(Math.min(999,v)).padStart(3,'0');
+  return (n<0?'-':'')+s;
+}
+
+function updateCounter(){
+  let flags=0;
+  for(let i=0;i<W;i++){ if(state.flag[i]) flags++; }
+  counterEl.textContent=fmt(MINE_COUNT-flags);
+}
+
+function updateStatus(){
+  if(gameOver){
+    statusEl.textContent=won?'CLEAR':'BOOM';
+    return;
+  }
+  if(state.safeLeft===0){
+    statusEl.textContent='CLEAR';
+    return;
+  }
+  statusEl.textContent='Safe cells left: '+state.safeLeft;
+}
+
+function newGame(){
+  state={
+    mine: new Uint8Array(W),
+    reveal: new Uint8Array(W),
+    flag: new Uint8Array(W),
+    adj: new Int16Array(W),
+    safeLeft: W-MINE_COUNT,
+    placed:false
+  };
+  /* first click will place mines */
+  firstInput=true;
+  gameOver=false;
+  won=false;
+  boomIndex=-1;
+  revealedMines=[];
+  drawBoard();
+  updateCounter();
+  updateStatus();
+  faceEl.textContent='🙂';
+}
+
+function idxOf(r,c){return water[r][c]===undefined?-1:water[r][c].idx;}
+function neighbors(r,c){
+  const out=[];
+  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+    if(dr===0&&dc===0) continue;
+    const nr=r+dr,nc=c+dc;
+    if(nr<0||nr>=ROWS||nc<0||nc>=COLS) continue;
+    if(land[nr][nc]) continue;
+    out.push(nr*100+nc);
+  }
+  return out;
+}
+
+function placeMines(safeR,safeC){
+  const forbidden=new Set([safeR*100+safeC]);
+  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+    if(dr===0&&dc===0) continue;
+    const nr=safeR+dr,nc=safeC+dc;
+    if(nr<0||nr>=ROWS||nc<0||nc>=COLS) continue;
+    if(land[nr][nc]) continue;
+    forbidden.add(nr*100+nc);
+  }
+  const candidates=[];
+  for(const w of water){
+    if(!forbidden.has(w.r*100+w.c)) candidates.push(w);
+  }
+  /* Fisher-Yates partial selection */
+  for(let i=0;i<MINE_COUNT && i<candidates.length;i++){
+    const j=i+Math.floor(Math.random()*(candidates.length-i));
+    const tmp=candidates[i]; candidates[i]=candidates[j]; candidates[j]=tmp;
+    state.mine[candidates[i].idx]=1;
+  }
+  /* adjacency */
+  for(const w of water){
+    let n=0;
+    for(const key of neighbors(w.r,w.c)){
+      const idx=water[(key/100)|0][key%100].idx;
+      if(state.mine[idx]) n++;
+    }
+    state.adj[w.idx]=n;
+  }
+  state.placed=true;
+}
+
+function revealCell(r,c){
+  const key=r*100+c;
+  const wi=water[r][c];
+  if(!wi) return;
+  const i=wi.idx;
+  if(state.reveal[i]||state.flag[i]) return;
+  state.reveal[i]=1;
+  state.safeLeft--;
+  if(state.adj[i]===0){
+    for(const key2 of neighbors(r,c)){
+      const nr=key2/100,nc=key2%100;
+      const w2=water[nr][nc];
+      if(w2 && !state.reveal[w2.idx] && !state.flag[w2.idx]) revealCell(nr,nc);
+    }
+  }
+  checkWin();
+}
+
+function chord(r,c){
+  const wi=water[r][c];
+  if(!wi) return;
+  const i=wi.idx;
+  if(!state.reveal[i] || state.adj[i]===0) return;
+  let flags=0;
+  const nb=[];
+  for(const key of neighbors(r,c)){
+    const nr=key/100,nc=key%100;
+    const w2=water[nr][nc];
+    if(w2 && state.flag[w2.idx]) flags++;
+    if(w2) nb.push(w2.idx);
+  }
+  if(flags!==state.adj[i]) return;
+  let changed=false;
+  for(const j of nb){
+    if(!state.reveal[j] && !state.flag[j]){
+      const rr=Math.floor(j/1000), cc=j%100;
+      revealCell(rr,cc);
+      changed=true;
+    }
+  }
+  return changed;
+}
+
+function clickCell(r,c){
+  if(gameOver) return;
+  const wi=water[r][c];
+  if(!wi) return;
+  const i=wi.idx;
+
+  if(firstInput){
+    firstInput=false;
+    placeMines(r,c);
+  }
+  if(state.flag[i]) return;
+
+  if(!state.reveal[i]){
+    if(state.mine[i]){
+      /* lose */
+      state.reveal[i]=1;
+      boomIndex=i;
+      gameOver=true;
+      won=false;
+      for(let k=0;k<W;k++){
+        if(state.mine[k] && !state.reveal[k]) state.reveal[k]=1;
+      }
+      faceEl.textContent='😵';
+      updateCounter();
+      updateStatus();
+      return;
+    }
+    revealCell(r,c);
+  }else{
+    chord(r,c);
+  }
+  checkWin();
+}
+
+function flagCell(r,c){
+  if(gameOver) return;
+  const wi=water[r][c];
+  if(!wi) return;
+  const i=wi.idx;
+  if(state.reveal[i]) return;
+  state.flag[i]=state.flag[i]?0:1;
+  updateCounter();
+}
+
+function checkWin(){
+  if(gameOver) return;
+  if(state.safeLeft===0){
+    gameOver=true;
+    won=true;
+    for(let i=0;i<W;i++){
+      if(state.mine[i] && !state.flag[i]) state.flag[i]=1;
+    }
+    updateCounter();
+    updateStatus();
+    faceEl.textContent='😎';
+  }
+}
+
+function render(){
+  /* rebuild per-cell visual overlays */
+  const old=document.getElementById('layers');
+  if(old) old.remove();
+  const layer=document.createElementNS('http://www.w3.org/2000/svg','g');
+  layer.id='layers';
+
+  for(const w of water){
+    const rc=cellRect(w.r,w.c);
+    let fill='#17475c', stroke='#2f6f82', text='', extra='';
+    const i=w.idx;
+    if(state.reveal[i]){
+      if(state.mine[i]){
+        fill='#5a2020'; stroke='#b84c4c';
+        text='✹';
+      }else{
+        fill='#1e4a5c'; stroke='#387184';
+        if(state.adj[i]>0) text=String(state.adj[i]);
+      }
+      if(i===boomIndex){ fill='#ff5b5b'; stroke='#fff'; extra=' stroke-width="2"'; }
+    }else if(state.flag[i]){
+      fill='#2b5a70'; stroke='#6fb3c8';
+      text='⚑';
+    }else{
+      fill='#123a4d'; stroke='#1d5568';
+    }
+    const size=CELL-GAP;
+    const x=rc.x+ (CELL-size)/2;
+    const y=rc.y+ (CELL-size)/2;
+    layer.innerHTML+='<rect x="'+x+'" y="'+y+'" width="'+size+'" height="'+size+'" rx="1" fill="'+fill+'" stroke="'+stroke+'"'+extra+'/>';
+    if(text){
+      const size2=size*0.72;
+      const fs=size2*0.62;
+      layer.innerHTML+='<text x="'+(x+size/2)+'" y="'+(y+size/2+fs*0.36)+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="middle" fill="#e8f2f5" font-weight="700">'+text+'</text>';
+    }
+  }
+  svg.appendChild(layer);
+}
+
+function sync(){
+  drawBoard();
+  render();
+  updateCounter();
+  updateStatus();
+}
+
+/* pointer handling */
+let longPressTimer=null;
+let longPressFired=false;
+let lastTouchCell=null;
+
+function pointToCell(evt){
+  const pt=svg.createSVGPoint();
+  pt.x=evt.clientX; pt.y=evt.clientY;
+  const p=pt.matrixTransform(svg.getScreenCTM().inverse());
+  const x=p.x-pad, y=p.y-pad;
+  const c=Math.floor(x/(CELL+GAP));
+  const r=Math.floor(y/(CELL+GAP));
+  if(r<0||r>=ROWS||c<0||c>=COLS) return null;
+  if(land[r][c]) return null;
+  return {r,c};
+}
+
+svg.addEventListener('click',function(evt){
+  const cell=pointToCell(evt);
+  if(!cell) return;
+  if(longPressFired){ longPressFired=false; return; }
+  if(flagMode) flagCell(cell.r,cell.c);
+  else clickCell(cell.r,cell.c);
+});
+
+svg.addEventListener('contextmenu',function(evt){
+  evt.preventDefault();
+  const cell=pointToCell(evt);
+  if(!cell) return;
+  flagCell(cell.r,cell.c);
+});
+
+/* long press for touch flagging */
+svg.addEventListener('touchstart',function(evt){
+  if(evt.touches.length!==1) return;
+  const t=evt.touches[0];
+  const fake={clientX:t.clientX,clientY:t.clientY};
+  const cell=pointToCell(fake);
+  if(!cell) return;
+  lastTouchCell=cell;
+  longPressFired=false;
+  longPressTimer=setTimeout(function(){
+    longPressFired=true;
+    flagCell(cell.r,cell.c);
+  },420);
+},{passive:true});
+
+svg.addEventListener('touchend',function(){
+  clearTimeout(longPressTimer);
+},{passive:true});
+
+svg.addEventListener('touchmove',function(){
+  clearTimeout(longPressTimer);
+},{passive:true});
+
+faceEl.addEventListener('click',newGame);
+modeEl.addEventListener('click',function(){
+  flagMode=!flagMode;
+  modeEl.textContent='Flag mode: '+(flagMode?'On':'Off');
+  modeEl.setAttribute('aria-pressed',flagMode?'true':'false');
+});
+
+/* keyboard: arrow keys move focus? simple: click coordinates via Enter not practical.
+   Provide buttons for reset and mode already keyboard accessible. Board cells are not focusable,
+   but keyboard users can use the reset and mode controls. */
+window.addEventListener('keydown',function(e){
+  if(e.key==='r'||e.key==='R'){ newGame(); }
+  if(e.key==='f'||e.key==='F'){
+    flagMode=!flagMode;
+    modeEl.textContent='Flag mode: '+(flagMode?'On':'Off');
+    modeEl.setAttribute('aria-pressed',flagMode?'true':'false');
+  }
+});
+
+newGame();
+sync();
+})();
+</script>
+</body>
+</html>

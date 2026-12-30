@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Strait Minesweeper</title>
+<style>
+:root{--ink:#0b1b24;--panel:#f6f1e7;--line:#b9b0a1;--mine:#b34a3a;--safe:#e8f0e4;--flag:#2b5d7c;--accent:#1f6f8b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#e9e2d5;color:var(--ink);font-family:ui-sans-serif,system-ui,Arial,sans-serif}
+body{display:flex;justify-content:center;padding:10px}
+.app{width:min(100%,900px);display:flex;flex-direction:column;gap:8px}
+header{display:flex;align-items:center;gap:8px;justify-content:space-between}
+h1{font-size:1rem;margin:0;letter-spacing:.02em}
+.small{font-size:.72rem;color:#4b5560}
+.statusbar{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;box-shadow:0 1px 0 #fff inset}
+.counter{font-variant-numeric:tabular-nums;font-weight:700;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px 8px;min-width:3.2em;text-align:center}
+button{font:inherit}
+.face{width:2.4em;height:2.4em;flex:0 0 auto;border:1px solid #6b6257;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d8cbb8);cursor:pointer;font-size:1.1rem;line-height:1}
+.face:active{transform:translateY(1px)}
+.msg{flex:1 1 auto;min-width:0;font-size:.82rem;line-height:1.2}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tool{border:1px solid #6b6257;background:#fff;border-radius:6px;padding:6px 8px;cursor:pointer}
+.tool[aria-pressed="true"]{background:var(--flag);color:#fff;border-color:#1b4357}
+.mapwrap{overflow:auto;max-height:72vh;border:1px solid #6b6257;border-radius:8px;background:#dfe9df;box-shadow:0 2px 8px #0002 inset}
+#map{display:block;width:100%;height:auto;cursor:default;touch-action:manipulation}
+#map:focus{outline:3px solid var(--accent);outline-offset:2px}
+.cells{cursor:pointer}
+.cells:focus{outline:none}
+.cells:focus-visible{outline:3px solid #111;outline-offset:-3px}
+.hidden{background:#f3efe4}
+.hidden:hover{background:#e6dfcd}
+.revealed{background:#d9e2d4}
+.land{background:#b7aa94}
+.landtext{fill:#3d342b;font-size:7px;font-weight:700;letter-spacing:.08em;pointer-events:none}
+.minebox{fill:#3b2a23}
+.flagbox{fill:#fff;stroke:#1b1b1b;stroke-width:1.1}
+.flagpole{stroke:#1b1b1b;stroke-width:1.2;fill:none}
+.flagcloth{fill:#d74b3f}
+.mineicon{fill:#111}
+.mineicon::first-line{}
+.boom{fill:#ff3b2f}
+.modalbox{fill:#111;stroke:#ff3b2f;stroke-width:2}
+.celltext{font-size:9px;font-weight:800;pointer-events:none}
+.celltext.zero{fill:#7c8a7c}
+.n1{fill:#1b5aa8}.n2{fill:#1f7a3f}.n3{fill:#b22a2a}.n4{fill:#5a2b8f}.n5{fill:#8a4a12}.n6{fill:#0f7a7a}.n7{fill:#111}.n8{fill:#444}
+@media (max-width:520px){
+ body{padding:6px}
+ .statusbar{padding:4px;gap:5px}
+ .face{width:2em;height:2em}
+ .msg{font-size:.72rem}
+ .small{display:none}
+ .tool{padding:5px 6px;font-size:.8rem}
+ .mapwrap{max-height:80vh}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>Strait of Hormuz Minesweeper</h1>
+<span class="small">example map · demo data</span>
+</header>
+<div class="statusbar" role="status" aria-live="polite">
+<button id="face" class="face" title="New game" aria-label="New game">😀</button>
+<span id="counter" class="counter">000</span>
+<span id="msg" class="msg">Ready. Tap water to begin.</span>
+</div>
+<div class="tools">
+<button id="flagMode" class="tool" aria-pressed="false">Dig mode</button>
+</div>
+<div id="mapwrap" class="mapwrap">
+<svg id="map" viewBox="0 0 1056 704" role="img" aria-label="Strait of Hormuz minesweeper board" tabindex="0"></svg>
+</div>
+</div>
+<script>
+(() => {
+"use strict";
+
+const ROWS = 22;
+const COLS = 32;
+const CELL_W = 33;
+const CELL_H = 32;
+const W = COLS * CELL_W;
+const H = ROWS * CELL_H;
+const STORAGE_KEY = "strait-minesweeper-v1";
+
+const svg = document.getElementById("map");
+const counterEl = document.getElementById("counter");
+const msgEl = document.getElementById("msg");
+const faceEl = document.getElementById("face");
+const flagBtn = document.getElementById("flagMode");
+
+let board = [];
+let mineCount = 0;
+let revealedCount = 0;
+let flagsUsed = 0;
+let gameOver = false;
+let firstClick = true;
+let flagMode = false;
+let resetTimer = null;
+
+const landChars = ["","S","B","I","A","R","D","U","T","M","N","O","H","C","E","F","G","J","K","L","P","Q","V","W","X","Y","Z"];
+
+function cellAt(r,c){ return board[r][c]; }
+
+function idx(r,c){ return r*COLS+c; }
+
+function neighbors(r,c){
+  const out = [];
+  for(let dr=-1; dr<=1; dr++){
+    for(let dc=-1; dc<=1; dc++){
+      if(dr===0 && dc===0) continue;
+      const rr=r+dr, cc=c+dc;
+      if(rr>=0 && rr<ROWS && cc>=0 && cc<COLS) out.push([rr,cc]);
+    }
+  }
+  return out;
+}
+
+function makeMap(){
+  // Simple stylized water/land map: a band of water with land gaps and islands.
+  // 1 = land, 0 = water.
+  const m = Array.from({length:ROWS}, () => Array(COLS).fill(0));
+  // Main land masses on left and right, plus a few channels.
+  for(let c=0;c<7;c++) for(let r=0;r<ROWS;r++) m[r][c]=1;
+  for(let c=24;c<COLS;c++) for(let r=0;r<ROWS;r++) m[r][c]=1;
+
+  // Land gaps / islands inside the playable band.
+  const islands = [
+    [5,12,2,2],[10,18,1,2],[15,10,2,3],[20,22,1,2],
+    [7,25,1,1],[18,14,1,2],[3,20,1,1],[12,6,1,1],[21,16,1,1]
+  ];
+  for(const [r0,c0,hh,ww] of islands){
+    for(let r=r0;r<Math.min(ROWS,r0+hh);r++){
+      for(let c=c0;c<Math.min(COLS,c0+ww);c++) m[r][c]=1;
+    }
+  }
+
+  // A few extra land patches to make the map recognizable.
+  for(const [r0,c0,hh,ww] of [[8,9,1,1],[14,27,1,2],[17,3,2,1],[2,14,1,2],[11,23,1,1],[19,8,1,2],[6,21,2,1],[16,19,1,1]]){
+    for(let r=r0;r<Math.min(ROWS,r0+hh);r++){
+      for(let c=c0;c<Math.min(COLS,c0+ww);c++) m[r][c]=1;
+    }
+  }
+
+  // Ensure a connected sea area by carving a few narrow water channels through land.
+  const channels = [
+    [[0,7],[1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7],[15,7],[16,7],[17,7],[18,7],[19,7],[20,7],[21,7]],
+    [[0,23],[1,23],[2,23],[3,23],[4,23],[5,23],[6,23],[7,23],[8,23],[9,23],[10,23],[11,23],[12,23],[13,23],[14,23],[15,23],[16,23],[17,23],[18,23],[19,23],[20,23],[21,23]]
+  ];
+  for(const ch of channels){
+    for(const [r,c] of ch) m[r][c]=0;
+  }
+
+  // Label some land with plain example place names.
+  const labels = [
+    {r:2,c:2,t:"EXAMPLE"}, {r:20,c:2,t:"EXAMPLE"},
+    {r:8,c:26,t:"EXAMPLE"}, {r:15,c:27,t:"EXAMPLE"},
+    {r:19,c:20,t:"EXAMPLE"}, {r:5,c:26,t:"EXAMPLE"},
+    {r:21,c:14,t:"EXAMPLE"}, {r:12,c:1,t:"EXAMPLE"}
+  ];
+  m._labels = labels;
+
+  return m;
+}
+
+const MAP = makeMap();
+
+function isWater(r,c){ return MAP[r][c] === 0; }
+
+function countMinesAround(r,c){
+  let n=0;
+  for(const [rr,cc] of neighbors(r,c)){
+    if(isWater(rr,cc) && board[rr][cc].mine) n++;
+  }
+  return n;
+}
+
+function buildBoard(){
+  board = Array.from({length:ROWS}, () => Array(COLS).fill(null));
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      board[r][c] = {
+        r,c,
+        mine:false,
+        revealed:false,
+        flagged:false,
+        count:0,
+        boom:false
+      };
+    }
+  }
+}
+
+function waterCells(){
+  const out = [];
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(isWater(r,c)) out.push([r,c]);
+  return out;
+}
+
+function placeMines(safeR,safeC){
+  const waters = waterCells();
+  const forbidden = new Set();
+  forbidden.add(idx(safeR,safeC));
+  for(const [rr,cc] of neighbors(safeR,safeC)){
+    if(isWater(rr,cc)) forbidden.add(idx(rr,cc));
+  }
+
+  const candidates = waters.filter(([r,c]) => !forbidden.has(idx(r,c)));
+  const needed = Math.max(40, Math.floor(candidates.length * 0.15));
+  const actual = Math.min(needed, candidates.length);
+  mineCount = actual;
+
+  // Shuffle candidates deterministically enough for a fresh game.
+  for(let i=candidates.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [candidates[i],candidates[j]] = [candidates[j],candidates[i]];
+  }
+  for(let i=0;i<actual;i++){
+    const [r,c] = candidates[i];
+    board[r][c].mine = true;
+  }
+
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      if(!board[r][c].mine){
+        board[r][c].count = countMinesAround(r,c);
+      }
+    }
+  }
+}
+
+function renderStatic(){
+  svg.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+
+  // Background sea.
+  const bg = document.createElementNS(ns,"rect");
+  bg.setAttribute("x","0"); bg.setAttribute("y","0");
+  bg.setAttribute("width",W); bg.setAttribute("height",H);
+  bg.setAttribute("fill","#dce9df");
+  svg.appendChild(bg);
+
+  // Land shapes.
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      if(!isWater(r,c)){
+        const x = c*CELL_W, y = r*CELL_H;
+        const rect = document.createElementNS(ns,"rect");
+        rect.setAttribute("x",x); rect.setAttribute("y",y);
+        rect.setAttribute("width",CELL_W); rect.setAttribute("height",CELL_H);
+        rect.setAttribute("class","land");
+        svg.appendChild(rect);
+      }
+    }
+  }
+
+  // Simple land labels.
+  if(MAP._labels){
+    for(const L of MAP._labels){
+      const x = L.c*CELL_W + CELL_W/2;
+      const y = L.r*CELL_H + CELL_H/2 + 2;
+      const text = document.createElementNS(ns,"text");
+      text.setAttribute("x",x); text.setAttribute("y",y);
+      text.setAttribute("text-anchor","middle");
+      text.setAttribute("class","landtext");
+      text.textContent = L.t;
+      svg.appendChild(text);
+    }
+  }
+
+  // Water cells.
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      if(!isWater(r,c)) continue;
+      const x = c*CELL_W, y = r*CELL_H;
+
+      const g = document.createElementNS(ns,"g");
+      g.setAttribute("class","cells");
+      g.setAttribute("tabindex","0");
+      g.setAttribute("role","gridcell");
+      g.dataset.r = r;
+      g.dataset.c = c;
+      g.setAttribute("aria-label","hidden water cell");
+
+      const rect = document.createElementNS(ns,"rect");
+      rect.setAttribute("x",x); rect.setAttribute("y",y);
+      rect.setAttribute("width",CELL_W); rect.setAttribute("height",CELL_H);
+      rect.setAttribute("class","hidden");
+      rect.setAttribute("fill","#f3efe4");
+      rect.setAttribute("stroke","#b9b0a1");
+      rect.setAttribute("stroke-width","0.5");
+      g.appendChild(rect);
+
+      svg.appendChild(g);
+    }
+  }
+}
+
+function updateAria(){
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      if(!isWater(r,c)) continue;
+      const cell = board[r][c];
+      const g = svg.querySelector(`g[data-r="${r}"][data-c="${c}"]`);
+      if(!g) continue;
+      if(cell.revealed){
+        if(cell.mine) g.setAttribute("aria-label","revealed mine");
+        else if(cell.count===0) g.setAttribute("aria-label","revealed empty");
+        else g.setAttribute("aria-label","revealed number "+cell.count);
+      } else if(cell.flagged){
+        g.setAttribute("aria-label","flagged water cell");
+      } else {
+        g.setAttribute("aria-label","hidden water cell");
+      }
+    }
+  }
+}
+
+function redraw(){
+  // Remove old dynamic groups.
+  const old = svg.querySelectorAll("g.cellgraphic");
+  old.forEach(n => n.remove());
+
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      if(!isWater(r,c)) continue;
+      const cell = board[r][c];
+      const x = c*CELL_W, y = r*CELL_H;
+      const g = document.createElementNS("http://www.w3.org/2000/svg","g");
+      g.setAttribute("class","cellgraphic");
+      g.dataset.r = r;
+      g.dataset.c = c;
+
+      if(cell.revealed){
+        const rect = document.createElementNS("http://www.w3.org/2000/svg","rect");
+        rect.setAttribute("x",x); rect.setAttribute("y",y);
+        rect.setAttribute("width",CELL_W); rect.setAttribute("height",CELL_H);
+        rect.setAttribute("class","revealed");
+        rect.setAttribute("fill","#d9e2d4");
+        rect.setAttribute("stroke","#b9b0a1");
+        rect.setAttribute("stroke-width","0.5");
+        g.appendChild(rect);
+
+        if(cell.mine){
+          const mine = document.createElementNS("http://www.w3.org/2000/svg","circle");
+          mine.setAttribute("cx",x+CELL_W/2);
+          mine.setAttribute("cy",y+CELL_H/2);
+          mine.setAttribute("r",7);
+          mine.setAttribute("class","minebox");
+          g.appendChild(mine);
+          if(cell.boom){
+            const boom = document.createElementNS("http://www.w3.org/2000/svg","circle");
+            boom.setAttribute("cx",x+CELL_W/2);
+            boom.setAttribute("cy",y+CELL_H/2);
+            boom.setAttribute("r",12);
+            boom.setAttribute("class","boom");
+            g.appendChild(boom);
+          }
+        } else if(cell.count>0){
+          const text = document.createElementNS("http://www.w3.org/2000/svg","text");
+          text.setAttribute("x",x+CELL_W/2);
+          text.setAttribute("y",y+CELL_H/2+3);
+          text.setAttribute("text-anchor","middle");
+          text.setAttribute("class","celltext n"+cell.count);
+          text.textContent = String(cell.count);
+          g.appendChild(text);
+        }
+      } else if(cell.flagged){
+        const rect = document.createElementNS("http://www.w3.org/2000/svg","rect");
+        rect.setAttribute("x",x); rect.setAttribute("y",y);
+        rect.setAttribute("width",CELL_W); rect.setAttribute("height",CELL_H);
+        rect.setAttribute("fill","#ffffff");
+        rect.setAttribute("stroke","#6b6257");
+        rect.setAttribute("stroke-width","0.6");
+        g.appendChild(rect);
+
+        const pole = document.createElementNS("http://www.w3.org/2000/svg","line");
+        pole.setAttribute("x1",x+CELL_W/2);
+        pole.setAttribute("y1",y+CELL_H-4);
+        pole.setAttribute("x2",x+CELL_W/2);
+        pole.setAttribute("y2",y+8);
+        pole.setAttribute("class","flagpole");
+        g.appendChild(pole);
+
+        const cloth = document.createElementNS("http://www.w3.org/2000/svg","path");
+        cloth.setAttribute("d",`M${x+CELL_W/2} ${y+8} L${x+CELL_W-6} ${y+12} L${x+CELL_W/2} ${y+16}`);
+        cloth.setAttribute("class","flagcloth");
+        g.appendChild(cloth);
+      } else {
+        const rect = document.createElementNS("http://www.w3.org/2000/svg","rect");
+        rect.setAttribute("x",x); rect.setAttribute("y",y);
+        rect.setAttribute("width",CELL_W); rect.setAttribute("height",CELL_H);
+        rect.setAttribute("class","hidden");
+        rect.setAttribute("fill","#f3efe4");
+        rect.setAttribute("stroke","#b9b0a1");
+        rect.setAttribute("stroke-width","0.5");
+        g.appendChild(rect);
+      }
+
+      svg.appendChild(g);
+    }
+  }
+
+  updateCounter();
+  updateAria();
+}
+
+function updateCounter(){
+  const remaining = mineCount - flagsUsed;
+  counterEl.textContent = String(Math.max(-999, Math.min(999, remaining))).padStart(3,"0");
+}
+
+function safeRemaining(){
+  let n=0;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(isWater(r,c) && !board[r][c].revealed && !board[r][c].flagged) n++;
+  return n;
+}
+
+function revealedWaterCount(){
+  let n=0;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(isWater(r,c) && board[r][c].revealed) n++;
+  return n;
+}
+
+function totalWater(){
+  let n=0;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(isWater(r,c)) n++;
+  return n;
+}
+
+function setMsg(text, face){
+  msgEl.textContent = text;
+  faceEl.textContent = face || "😀";
+}
+
+function newGame(){
+  if(resetTimer){ clearTimeout(resetTimer); resetTimer=null; }
+  buildBoard();
+  firstClick = true;
+  gameOver = false;
+  flagsUsed = 0;
+  revealedCount = 0;
+  mineCount = 0;
+  flagBtn.textContent = "Dig mode";
+  flagBtn.setAttribute("aria-pressed","false");
+  flagMode = false;
+  setMsg("Ready. Tap water to begin.", "😀");
+  renderStatic();
+  redraw();
+  saveGame();
+}
+
+function placeMinesAndRevealSafe(r,c){
+  placeMines(r,c);
+
+  // Flood fill from first click.
+  const stack = [[r,c]];
+  const visited = new Set();
+  while(stack.length){
+    const [cr,cc] = stack.pop();
+    const k = idx(cr,cc);
+    if(visited.has(k)) continue;
+    visited.add(k);
+    const cell = board[cr][cc];
+    if(cell.revealed || cell.mine) continue;
+    cell.revealed = true;
+    revealedCount++;
+    if(cell.count === 0){
+      for(const [nr,nc] of neighbors(cr,cc)){
+        if(isWater(nr,nc) && !board[nr][nc].revealed && !board[nr][nc].mine){
+          stack.push([nr,nc]);
+        }
+      }
+    }
+  }
+
+  firstClick = false;
+  checkWin();
+  redraw();
+  saveGame();
+}
+
+function revealCell(r,c){
+  if(gameOver) return;
+  if(!isWater(r,c)) return;
+  const cell = board[r][c];
+  if(cell.revealed || cell.flagged) return;
+
+  if(firstClick){
+    placeMinesAndRevealSafe(r,c);
+    return;
+  }
+
+  if(cell.mine){
+    cell.revealed = true;
+    cell.boom = true;
+    gameOver = true;
+    // reveal all mines
+    for(let rr=0;rr<ROWS;rr++) for(let cc=0;cc<COLS;cc++){
+      if(isWater(rr,cc) && board[rr][cc].mine && !board[rr][cc].revealed){
+        board[rr][cc].revealed = true;
+      }
+    }
+    setMsg("BOOM", "💥");
+    faceEl.textContent = "💥";
+    redraw();
+    saveGame();
+    showVideoAfterDelay("BOOM");
+    return;
+  }
+
+  // Simple flood reveal
+  const stack = [[r,c]];
+  const visited = new Set();
+  while(stack.length){
+    const [cr,cc] = stack.pop();
+    const k = idx(cr,cc);
+    if(visited.has(k)) continue;
+    visited.add(k);
+    const target = board[cr][cc];
+    if(target.revealed || target.flagged || target.mine) continue;
+    target.revealed = true;
+    revealedCount++;
+    if(target.count === 0){
+      for(const [nr,nc] of neighbors(cr,cc)){
+        if(isWater(nr,nc) && !board[nr][nc].revealed && !board[nr][nc].flagged && !board[nr][nc].mine){
+          stack.push([nr,nc]);
+        }
+      }
+    }
+  }
+
+  checkWin();
+  redraw();
+  saveGame();
+}
+
+function toggleFlag(r,c){
+  if(gameOver) return;
+  if(!isWater(r,c)) return;
+  const cell = board[r][c];
+  if(cell.revealed) return;
+  if(cell.mine){
+    cell.flagged = !cell.flagged;
+    if(cell.flagged) flagsUsed++; else flagsUsed--;
+  } else {
+    // Non-mine flags are allowed, but for a fair game we still allow them.
+    // The description only forbids flags on revealed/land cells.
+    cell.flagged = !cell.flagged;
+    if(cell.flagged) flagsUsed++; else flagsUsed--;
+  }
+  redraw();
+  saveGame();
+}
+
+function chord(r,c){
+  if(gameOver) return;
+  if(!isWater(r,c)) return;
+  const cell = board[r][c];
+  if(!cell.revealed || cell.mine || cell.count === 0) return;
+
+  const ns = neighbors(r,c).filter(([rr,cc]) => isWater(rr,cc));
+  const flaggedAround = ns.filter(([rr,cc]) => board[rr][cc].flagged).length;
+  if(flaggedAround !== cell.count) return;
+
+  // Reveal all unflagged neighboring cells.
+  for(const [rr,cc] of ns){
+    const n = board[rr][cc];
+    if(!n.revealed && !n.flagged && !n.mine){
+      revealCell(rr,cc);
+      if(gameOver) return;
+    } else if(!n.revealed && !n.flagged && n.mine){
+      // Mine hit by chord
+      n.revealed = true;
+      n.boom = true;
+      gameOver = true;
+      for(let rr2=0;rr2<ROWS;rr2++) for(let cc2=0;cc2<COLS;cc2++){
+        if(isWater(rr2,cc2) && board[rr2][cc2].mine && !board[rr2][cc2].revealed){
+          board[rr2][cc2].revealed = true;
+        }
+      }
+      setMsg("BOOM", "💥");
+      faceEl.textContent = "💥";
+      redraw();
+      saveGame();
+      showVideoAfterDelay("BOOM");
+      return;
+    }
+  }
+
+  redraw();
+  saveGame();
+}
+
+function checkWin(){
+  if(gameOver) return;
+  if(revealedWaterCount() === totalWater() - mineCount){
+    gameOver = true;
+    // Auto-flag remaining mines.
+    for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+      if(isWater(r,c) && board[r][c].mine && !board[r][c].flagged){
+        board[r][c].flagged = true;
+        flagsUsed++;
+      }
+    }
+    setMsg("CLEAR", "😎");
+    faceEl.textContent = "😎";
+    redraw();
+    saveGame();
+    showVideoAfterDelay("CLEAR");
+  }
+}
+
+function showVideoAfterDelay(kind){
+  // No external video. A short text summary is shown in the status area.
+  setTimeout(() => {
+    if(gameOver){
+      msgEl.textContent = (kind === "CLEAR" ? "CLEAR — well sailed. " : "BOOM — try again. ") + "Another win?";
+    }
+  }, 900);
+}
+
+function saveGame(){
+  try{
+    const data = {
+      mineCount,
+      flagsUsed,
+      revealedCount,
+      gameOver,
+      flagMode,
+      firstClick,
+      board: board.map(row => row.map(cell => ({
+        mine:cell.mine,
+        revealed:cell.revealed,
+        flagged:cell.flagged,
+        count:cell.count,
+        boom:cell.boom
+      })))
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }catch(e){}
+}
+
+function loadGame(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    const data = JSON.parse(raw);
+    if(!data || !Array.isArray(data.board) || data.board.length !== ROWS) return false;
+    buildBoard();
+    for(let r=0;r<ROWS;r++){
+      for(let c=0;c<COLS;c++){
+        const saved = data.board[r] && data.board[r][c];
+        if(!saved) continue;
+        board[r][c].mine = !!saved.mine;
+        board[r][c].revealed = !!saved.revealed;
+        board[r][c].flagged = !!saved.flagged;
+        board[r][c].count = Number(saved.count) || 0;
+        board[r][c].boom = !!saved.boom;
+      }
+    }
+    mineCount = Number(data.mineCount) || 0;
+    flagsUsed = Number(data.flagsUsed) || 0;
+    revealedCount = Number(data.revealedCount) || 0;
+    gameOver = !!data.gameOver;
+    firstClick = !!data.firstClick;
+    flagMode = !!data.flagMode;
+    if(flagMode){
+      flagBtn.textContent = "Flag mode";
+      flagBtn.setAttribute("aria-pressed","true");
+    } else {
+      flagBtn.textContent = "Dig mode";
+      flagBtn.setAttribute("aria-pressed","false");
+    }
+    return true;
+  }catch(e){
+    return false;
+  }
+}
+
+function handleCellClick(r,c){
+  if(gameOver) return;
+  if(!isWater(r,c)) return;
+
+  const cell = board[r][c];
+
+  if(cell.revealed){
+    chord(r,c);
+    return;
+  }
+
+  if(flagMode){
+    toggleFlag(r,c);
+    return;
+  }
+
+  revealCell(r,c);
+}
+
+function handleCellContext(r,c){
+  if(gameOver) return;
+  if(!isWater(r,c)) return;
+  const cell = board[r][c];
+  if(cell.revealed) return;
+  toggleFlag(r,c);
+}
+
+function pointerCell(evt){
+  const rect = svg.getBoundingClientRect();
+  if(!rect.width || !rect.height) return null;
+  const x = (evt.clientX - rect.left) / rect.width;
+  const y = (evt.clientY - rect.top) / rect.height;
+  const c = Math.floor(x * COLS);
+  const r = Math.floor(y * ROWS);
+  if(r<0 || r>=ROWS || c<0 || c>=COLS) return null;
+  return [r,c];
+}
+
+svg.addEventListener("click", (evt) => {
+  const p = pointerCell(evt);
+  if(!p) return;
+  handleCellClick(p[0],p[1]);
+});
+
+svg.addEventListener("contextmenu", (evt) => {
+  evt.preventDefault();
+  const p = pointerCell(evt);
+  if(!p) return;
+  handleCellContext(p[0],p[1]);
+});
+
+svg.addEventListener("keydown", (evt) => {
+  if(evt.key === "ArrowLeft" || evt.key === "ArrowRight" || evt.key === "ArrowUp" || evt.key === "ArrowDown"){
+    evt.preventDefault();
+    // Simple keyboard navigation: focus nearest cell in direction.
+    const g = document.activeElement;
+    if(!g || !g.classList.contains("cells")) return;
+    const r = Number(g.dataset.r), c = Number(g.dataset.c);
+    let nr=r, nc=c;
+    if(evt.key==="ArrowLeft") nc--;
+    if(evt.key==="ArrowRight") nc++;
+    if(evt.key==="ArrowUp") nr--;
+    if(evt.key==="ArrowDown") nr++;
+    if(nr<0||nr>=ROWS||nc<0||nc>=COLS) return;
+    if(!isWater(nr,nc)) return;
+    const target = svg.querySelector(`g[data-r="${nr}"][data-c="${nc}"]`);
+    if(target) target.focus();
+    return;
+  }
+
+  if(evt.key === "Enter" || evt.key === " "){
+    const g = document.activeElement;
+    if(!g || !g.classList.contains("cells")) return;
+    evt.preventDefault();
+    const r = Number(g.dataset.r), c = Number(g.dataset.c);
+    handleCellClick(r,c);
+  }
+});
+
+faceEl.addEventListener("click", newGame);
+flagBtn.addEventListener("click", () => {
+  flagMode = !flagMode;
+  if(flagMode){
+    flagBtn.textContent = "Flag mode";
+    flagBtn.setAttribute("aria-pressed","true");
+    setMsg("Flag mode on. Tap water to flag.", "🏳️");
+  } else {
+    flagBtn.textContent = "Dig mode";
+    flagBtn.setAttribute("aria-pressed","false");
+    setMsg("Dig mode on. Tap water to dig.", "😀");
+  }
+  saveGame();
+});
+
+// Initialize
+if(!loadGame()){
+  newGame();
+} else {
+  redraw();
+  if(gameOver){
+    msgEl.textContent = "Game over. Press reset to play again.";
+  } else {
+    setMsg("Resumed. Tap water to continue.", "😀");
+  }
+}
+
+// Keep board sized for small screens.
+function fitBoard(){
+  const wrap = document.getElementById("mapwrap");
+  const maxW = wrap.clientWidth - 2;
+  const maxH = wrap.clientHeight - 2;
+  const scale = Math.min(1, maxW / W, maxH / H);
+  svg.setAttribute("width", Math.floor(W * scale));
+  svg.setAttribute("height", Math.floor(H * scale));
+}
+window.addEventListener("resize", fitBoard);
+setTimeout(fitBoard, 0);
+
+})();
+</script>
+</body>
+</html>

@@ -28,11 +28,11 @@ function begin(home) {
   return one;
 }
 export async function ask(prompt, home, { signal } = {}) {
-  if (prompt.length > 245_000) throw new Error('This app is too large for free AI to read in one go.');
+  if (prompt.length > 245_000) throw Object.assign(new Error('This app is too large for free AI to read in one go.'), { final: true });
   home.hidden = false;
   try {
     const one = begin(home);
-    if (!await one.ready) { one.frame.remove(); throw new Error('Free AI could not be reached. Try again in a minute.'); }
+    if (!await one.ready) { one.frame.remove(); throw Object.assign(new Error('Free AI could not be reached. Try again in a minute.'), { again: true }); }
     const id = `m${++count}`;
     const got = await new Promise((yes) => {
       const late = setTimeout(() => { tell(one, { type: 'bw-stop', id }); yes({ type: 'late' }); }, MOST_MS);
@@ -42,7 +42,7 @@ export async function ask(prompt, home, { signal } = {}) {
     });
     waiting.delete(id);
     if (got.type === 'bw-done' && String(got.reply || '').trim()) return { text: String(got.reply), cut: got.cut === true, by: got.by?.model || '' };
-    if (got.kind === 'allowance') throw new Error('Your free AI is used up for now. It comes back within the hour.');
-    throw new Error(got.type === 'late' ? 'Free AI took too long. Try again.' : 'Free AI gave no answer. Try again.');
+    if (got.kind === 'allowance') throw Object.assign(new Error('Your free AI is used up for now. It comes back within the hour.'), { final: true });
+    throw Object.assign(new Error(got.type === 'late' ? 'Free AI took too long. Try again.' : 'Free AI gave no answer. Try again.'), { again: got.type !== 'stopped' });
   } finally { home.hidden = true; }
 }

@@ -63,7 +63,7 @@ function make() {
   const account = { get line() { return ai.line; }, act(words) { typed = words; ai.act(); } };
   ai = ownAI({ takes: 'wish', changed: () => account.changed?.(), problem: (words) => { if (box?.host.isConnected) box.tell(words); }, luggage: () => (typed ? { wish: typed } : {}) });
   box = mount({
-    home: false, name: 'site', site: 'wikiware.me', room: 'site', answers: 'box', suggestions: ['What is this?', 'Make the text larger', 'Use warmer colors'], account,
+    home: false, name: 'site', site: 'wikiware.me', room: 'site', answers: 'box', suggestions: ['What is this?', 'Make the text larger', 'Use warmer colors'], account, code: 'https://github.com/wecankeepit/wikiware-me',
     note: 'Changes of looks apply only in this browser. What you ask is saved without your name to help improve the site, and goes to AI models, some of them free services that may keep it.',
     ask: async (wish) => {
       steps.push(`Asked: ${wish.wish.slice(0, 600)}`);

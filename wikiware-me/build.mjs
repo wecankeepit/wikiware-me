@@ -33,7 +33,7 @@ bundle("export { marked } from 'marked';", 'vendor/marked.js', esm);
 bundle("export { default } from 'highlight.js/lib/common';", 'vendor/highlight.js', esm);
 const account = readFileSync(join(here, '../wikiware/browser/account.js'), 'utf8');
 writeFileSync(join(o, 'js/wikiware/account.js'), /^export /m.test(account) ? account : `${account}\nexport { BLOOMWINNOW, accountWindow, ownAccount };\n`);
-for (const f of ['box.js', 'look.js', 'pictures.js']) cpSync(join(here, '../wikiware/browser', f), join(o, 'js/wikiware', f));
+for (const f of ['box.js', 'look.js', 'pictures.js', 'tally.js']) cpSync(join(here, '../wikiware/browser', f), join(o, 'js/wikiware', f));
 // What the shared server tells a model about the box and about style rules, and how its JSON is read. Here the browser does both.
 const turn = readFileSync(join(here, '../wikiware/server/turn.js'), 'utf8'), words = (name) => new RegExp(`^const ${name} = (\`[\\s\\S]*?\`);`, 'm').exec(turn)[0];
 writeFileSync(join(o, 'js/wikiware/words.js'), `const FILES = 0;\n${words('CSS')}\n${words('THE_BOX')}\nexport { CSS, THE_BOX };\n`);

@@ -50,7 +50,7 @@ export function patched(files, patch) {
 }
 export const withAll = (files, changes) => changes.reduce((f, c) => patched(f, c.patch), files);
 
-const FORM = `Answer with one or two plain sentences for the visitor, who may not write code: what is different now, or the answer to their question.
+export const FORM = `Answer with one or two plain sentences for the visitor, who may not write code: what is different now, or the answer to their question.
 If the code has to change, put blocks like this after the sentences, as many as needed, each with both parts:
 
 <<<<<<< path/of/the/file

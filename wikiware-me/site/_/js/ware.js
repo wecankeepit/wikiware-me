@@ -145,7 +145,7 @@ const words = `${got.say || 'Done.'}${why ? '\n\nPlease look whether this is wha
   box = mount({ home: false, mark: true,
     name: key, site: t.stem, ask: wish, room: 'site', answers: 'box', suggestions: recipe?.tries || ['Make the text larger', 'Use other colors', 'How does this work?'],
     note: 'Changes you ask for apply only to your copy of this app, kept in this browser. What you ask and press is saved without your name to help improve it, and goes to AI models, some of them free services that may keep it.',
-    account,
+    account, code: t.files ? '' : `https://github.com/${t.stem}`,   // an app written or combined here has no repository of its own
     onEvent: (kind) => { if (kind === 'opened') note('Opened the box'); },
   });
   if (ai.brought) { box.host.shadowRoot.querySelector('#wish').value = ai.brought.wish || ''; box.open(); }

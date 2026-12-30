@@ -1,0 +1,36 @@
+[
+  {
+    "id": "chickenmedic-world-ar-map", "repo": "ChickenMedic/world-ar-map",
+    "name": "3D Globe Base", "what": "A globe of 177 countries to turn and tap, and a solar system behind it", "licence": "MIT",
+    "created": "2026-04-25",
+    "files": ["src/app.ts", "src/components/Joystick.ts", "src/.expanse.json", "src/data/world-110m.json"],
+    "shown": ["src/app.ts", "src/components/Joystick.ts", "src/.expanse.json"],
+    "assets": ["src/assets/jupiter.jpg", "src/assets/mars.jpg", "src/assets/mercury.jpg", "src/assets/moon.jpg", "src/assets/neptune.jpg", "src/assets/pluto.jpg", "src/assets/saturn.jpg", "src/assets/sun.jpg", "src/assets/venus.jpg"],
+    "copy": [["external/runtime/runtime.js", "runtime.js"], ["external/runtime/LICENSE", "runtime.LICENSE.txt"]],
+    "repairs": [["src/.expanse.json", "\"phone\": \"AR\"", "\"phone\": \"3D\""]],
+    "changed": [
+      "Left out the camera engine. It is the one part under a closed licence, and only the phone's camera view uses it.",
+      "Phones are asked for the plain 3D view instead of the camera.",
+      "Facts about a country come from a copy kept here, not from restcountries.com. The copy has no population figures."
+    ],
+    "facts": [
+      "In the map data (worldGeoJson), a country is { id: \"840\", properties: { name: \"United States of America\" } }. The id is the ISO 3166-1 numeric code as a string of three digits. There is no other property: no continent, population or capital.",
+      "A global array COUNTRIES has more about each country, for example { id: \"840\", name: { common: \"United States\" }, region: \"Americas\", subregion: \"North America\", capital: [\"Washington D.C.\"], languages: { eng: \"English\" }, currencies: { USD: { name: \"United States dollar\", symbol: \"$\" } }, latlng: [38, -97] }. Region is one of Africa, Americas, Antarctic, Asia, Europe, Oceania. Find a country in it by its id: (globalThis as any).COUNTRIES.find((c: any) => c.id === String(feature.id)). Kosovo, Northern Cyprus and Somaliland have no id in the map data, so keep a color or text for a country that is not found.",
+      "The globe starts with isPolitical = true: each country shows the color in politicalColor, a hex number that is worked out once, where the countries are made. What is put there is what everybody sees at first. physicalColor is seen only after the button Countries is switched off.",
+      "globeGroup.rotation.y decides which longitude faces the visitor at the start: rotation.y = -(longitude + 180) * Math.PI / 180. It is -Math.PI / 2 now, which is longitude -90, the Americas. It is set first at the line that is only 'globeGroup.rotation.y = -Math.PI / 2', and later, when the visitor resets the view, by three lines with globeGroup.rotation.set(0, -Math.PI / 2, ...).",
+      "The name that a visitor reads after tapping a country is in the line that holds ${d.name.common} ${flagImg}</h3>. That line has its own font-size: 18px. The other <h3> lines, with ${countryName}, are for planets, for the moment while facts are fetched, and for when there are none. For another size or look of the name, change the line with ${d.name.common}."
+    ],
+    "tries": ["Color the countries by continent", "Start with Asia in the middle", "Show the country's name in larger letters"]
+  },
+  {
+    "id": "z-zn-nh-project-blueprint", "repo": "z-zn-nh/Project-Blueprint",
+    "name": "Project Blueprint", "what": "Draws a folder as a tree to edit, and writes it out as text for a README", "licence": "MIT",
+    "created": "2025-12-26",
+    "files": ["src/extension.ts", "package.json"], "shown": ["src/extension.ts", "package.json"],
+    "changed": [
+      "The original is untouched. It is an extension for the editor VS Code, so a small stand-in for that editor runs around it.",
+      "It works on a made-up folder until you pick one of yours. Only the names are read, and they stay in your browser."
+    ],
+    "tries": ["Let me fold a folder by clicking it", "Show how many files are in each folder", "Hide the list of keys"]
+  }
+]

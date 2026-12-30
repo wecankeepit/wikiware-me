@@ -1,0 +1,85 @@
+{
+ "chickenmedic/world-ar-map": {
+  "how": "recipe",
+  "id": "chickenmedic-world-ar-map"
+ },
+ "z-zn-nh/project-blueprint": {
+  "how": "recipe",
+  "id": "z-zn-nh-project-blueprint"
+ },
+ "wecankeepit/hilink": {
+  "how": "live",
+  "at": "https://hilink.app",
+  "motto": "visualizing attention from a (href) to z (xanadu)"
+ },
+ "wecankeepit/ionoff": {
+  "how": "live",
+  "at": "https://ionoff.com",
+  "motto": "better than any lone AI chatbot"
+ },
+ "wecankeepit/bitsin": {
+  "how": "live",
+  "at": "https://bitsin.web.app",
+  "motto": "feed your mind, not the algorithm"
+ },
+ "wecankeepit/human-meets-aichatbot": {
+  "how": "live",
+  "at": "https://human-meets-aichatbot.com",
+  "motto": "a blog (2023–2025)"
+ },
+ "wecankeepit/doorsopenbaltimore": {
+  "how": "live",
+  "at": "https://app-doorsopenbaltimore.web.app",
+  "motto": "personal welcomes on tap"
+ },
+ "wecankeepit/vid2lang": {
+  "how": "live",
+  "at": "https://vid2lang.web.app",
+  "motto": "video into compact, portable language"
+ },
+ "wecankeepit/googlong": {
+  "how": "live",
+  "at": "https://googlong.web.app",
+  "motto": "search by how long you have"
+ },
+ "wecankeepit/cv": {
+  "how": "live",
+  "at": "https://cv-wecankeepit.web.app",
+  "motto": "one google doc, one living cv"
+ },
+ "wecankeepit/godseye": {
+  "how": "live",
+  "at": "https://godseye-wecankeepit.web.app",
+  "motto": "public signals, one globe"
+ },
+ "wecankeepit/bloomwinnow": {
+  "how": "live",
+  "at": "https://bloomwinnow.com",
+  "motto": "better than any lone AI agent"
+ },
+ "wecankeepit/vtour": {
+  "how": "live",
+  "at": "https://vtour-wecankeepit.web.app",
+  "motto": "any two places, one guided walk"
+ },
+ "wecankeepit/webispublicgood": {
+  "how": "live",
+  "at": "https://webispublicgood-wecankeepit.web.app",
+  "motto": "every book once"
+ },
+ "wecankeepit/googlocal": {
+  "how": "live",
+  "at": "https://googlocal-wecankeepit.web.app",
+  "motto": "your Google history, at home"
+ },
+ "wecankeepit/human-prompts-ai": {
+  "how": "live",
+  "at": "https://human-prompts-ai-wecankeepit.web.app",
+  "motto": "everything you've typed to an AI, in one place"
+ },
+ "wecankeepit/wikiware-me": {
+  "how": "live",
+  "at": "https://wikiware.me",
+  "motto": "open ~~source~~ for everyone"
+ }
+}

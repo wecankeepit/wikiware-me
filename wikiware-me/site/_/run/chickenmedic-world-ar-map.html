@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Globe Base</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}</style></head><body>
+<script>
+{
+  // The runtime fetches programs that it holds as data: addresses, which a page may be kept from fetching. They are read here instead.
+  const real = globalThis.fetch;
+  globalThis.fetch = async (address, ...more) => {
+    const held = /^data:([^;,]*);base64,/.exec(String(address));
+    if (!held) return real(address, ...more);
+    const bytes = Uint8Array.from(atob(String(address).slice(held[0].length)), (c) => c.charCodeAt(0));
+    return new Response(bytes, { headers: { 'content-type': bytes[0] === 0 && bytes[1] === 97 ? 'application/wasm' : held[1] } });
+  };
+}
+</script>
+<script src="chickenmedic-world-ar-map/runtime.js"></script><script src="chickenmedic-world-ar-map/vendor.js"></script><script src="chickenmedic-world-ar-map/countries.js"></script><script src="kit/sucrase.js"></script>
+<script>
+{
+  // The app asks restcountries.com about a country that is tapped. A mirrored page may call no other site, so a copy of the same facts answers.
+  const real = globalThis.fetch;
+  globalThis.fetch = async (address, ...more) => {
+    const asked = /restcountries\.com\/v3\.1\/name\/([^?]+)/.exec(String(address));
+    if (!asked) return real(address, ...more);
+    const name = decodeURIComponent(asked[1]).toLowerCase();
+    const found = COUNTRIES.filter((c) => c.names.includes(name));
+    return new Response(JSON.stringify(found), { status: found.length ? 200 : 404, headers: { 'content-type': 'application/json' } });
+  };
+  const scene = 'src/.expanse.json';
+  globalThis.WIKIWARE = {
+    outside: { '@8thwall/ecs': window.ecs, 'three-conic-polygon-geometry': VENDOR.conic, 'topojson-client': VENDOR.topojson },
+    entry: () => ['src/app.ts', scene],
+    start: ([, made]) => { delete made.history; delete made.historyVersion; window.ecs.application.init(made); },
+  };
+}
+</script><script src="kit/run.js"></script></body></html>

@@ -1,0 +1,19 @@
+rules_version = '2';
+// Anybody may leave something and open a shared branch whose number they were given. The upkeep run reads the rest with the owner's account. One list is public: `apps`, which holds each
+// repository opened here and when that last happened, as told by the server's clock, and nothing about who opened it. Nobody can delete from a browser.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function text(name, most) { return request.resource.data[name] is string && request.resource.data[name].size() <= most; }
+    function app() { return text('app', 141) && request.resource.data.app.matches('^[A-Za-z0-9+-]+/[A-Za-z0-9_.-]+$'); }
+    match /apps/{id} {
+      allow list: if request.query.limit <= 100;
+      allow create, update: if request.resource.data.keys().hasOnly(['app', 'at']) && app() && request.resource.data.app.matches('^[A-Za-z0-9-]+/.+$') && id == request.resource.data.app.lower().replace('/', '~') && request.resource.data.at == request.time;
+    }
+    match /branches/{id} {
+      allow get: if true;
+      allow create: if id.size() == 15 && request.resource.data.keys().hasOnly(['app', 'name', 'from', 'changes']) && app() && text('name', 100) && text('from', 200) && text('changes', 300000);
+    }
+    match /proposals/{id} { allow create: if id.size() == 15 && request.resource.data.keys().hasOnly(['app', 'text', 'why']) && app() && text('text', 30000) && text('why', 1000); }
+    match /visits/{id} { allow create: if id.size() == 15 && request.resource.data.keys().hasOnly(['app', 'steps']) && app() && text('steps', 60000); }
+  }
+}

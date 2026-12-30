@@ -1,0 +1,15 @@
+diff --git a/src/app.ts b/src/app.ts
+index 966b517..4198dec 100644
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1177,7 +1177,9 @@ ecs.registerBehavior((w: any) => {
+   const reticleLine = new T.Line(lineGeom, lineMat)
+   w.three.scene.add(reticleLine) // Add to scene so it doesn't inherit donut's flat rotation!
+ 
+-  const isDesktop = !(/Mobi|Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) && navigator.maxTouchPoints <= 1
++  // Without the camera engine there is no surface to wait for, so a phone starts like a desktop.
++  const hasCameraEngine = !!((window as any).XR8 && (window as any).XR8.XrController)
++  const isDesktop = !hasCameraEngine || (!(/Mobi|Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) && navigator.maxTouchPoints <= 1)
+   if (isDesktop) {
+     isPlaced = true
+     placementUI.style.display = 'none'

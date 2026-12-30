@@ -1,0 +1,33 @@
+{
+ "commit": "bc09af6706bca4abbd7968903327772a61329843",
+ "pushed": "2026-04-26",
+ "series": [
+  {
+   "file": "0001.patch",
+   "say": "The globe comes up on a phone at once. It used to wait there for a camera that this copy does not have.",
+   "why": "A visitor on a phone saw only \"Waiting for surface\".",
+   "story": {
+    "text": "The ai opens the globe on a phone and gets no further than a message that it is waiting. It waited for a camera that this copy doesn't have. Now the globe comes up at once."
+   }
+  },
+  {
+   "file": "0002.patch",
+   "say": "Eleven countries with a shortened name on the map, such as Dem. Rep. Congo, show their facts now.",
+   "why": "A visitor asked why Congo has no facts.",
+   "story": {
+    "text": "The ai asks why one of the African countries shows no facts. Its name is shortened on the map, so it was never found in the list. That country and ten others with shortened names show their facts now."
+   }
+  },
+  {
+   "file": "0003.patch",
+   "say": "The Earth starts in the middle and larger. The solar system keeps its size.",
+   "why": "The globe was small and low in the window. The app placed it for a camera that is replaced a moment later.",
+   "story": {
+    "text": "The ai finds the globe small and low in the window, where it was placed for a camera. Now the Earth starts in the middle and larger, and the solar system keeps its size."
+   }
+  }
+ ],
+ "log": [
+  "28 December 2026, first run. On GitHub: no new commits, forks or issues. Here: scripted test visits by Claude, not by people. Three changes went in."
+ ]
+}

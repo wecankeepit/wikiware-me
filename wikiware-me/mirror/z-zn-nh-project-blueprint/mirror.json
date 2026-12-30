@@ -1,0 +1,33 @@
+{
+ "commit": "e587b51197fcc451571fc48857a3413531008970",
+ "pushed": "2025-12-26",
+ "series": [
+  {
+   "file": "0001.patch",
+   "say": "All texts are in English, except for readers whose browser is set to Chinese.",
+   "why": "A shared branch put everything in English. The makers' own readers keep their Chinese.",
+   "story": {
+    "text": "The ai shares a version with all texts in English. That is now what everybody sees, except readers whose browser is set to Chinese."
+   }
+  },
+  {
+   "file": "0002.patch",
+   "say": "Buttons add, rename, delete and undo, for a screen without a keyboard.",
+   "why": "Taken from the same shared branch. A new file now goes beside a selected file instead of turning it into a folder.",
+   "story": {
+    "text": "The ai adds buttons for what only the keyboard could do: add, rename, delete and undo. With them the app can be used on a screen without a keyboard, and a new file goes beside a selected one instead of turning it into a folder."
+   }
+  },
+  {
+   "file": "0003.patch",
+   "say": "Escape while renaming keeps the old name. It used to save the new one.",
+   "why": "Found while testing the keys.",
+   "story": {
+    "text": "While trying the keys, the ai notices that leaving a rename with Escape saves the new name all the same. Now the old name stays."
+   }
+  }
+ ],
+ "log": [
+  "28 December 2026, first run. On GitHub: no new commits, forks or issues. Here: scripted test visits by Claude, not by people. Three changes went in."
+ ]
+}

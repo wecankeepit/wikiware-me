@@ -1,0 +1,201 @@
+diff --git a/package.json b/package.json
+index c902a55..bc6562e 100644
+--- a/package.json
++++ b/package.json
+@@ -40,12 +40,12 @@
+     "commands": [
+       {
+         "command": "project-blueprint.openInBlueprint",
+-        "title": "在蓝图中打开",
++        "title": "在蓝图中打开 (Open as blueprint)",
+         "category": "Project Blueprint"
+       },
+       {
+         "command": "project-blueprint.generateBlueprintMarkdown",
+-        "title": "生成项目蓝图",
++        "title": "生成项目蓝图 (Write blueprint)",
+         "category": "Project Blueprint"
+       },
+       {
+diff --git a/src/extension.ts b/src/extension.ts
+index 7f6dcb9..c3b28c6 100644
+--- a/src/extension.ts
++++ b/src/extension.ts
+@@ -12,6 +12,10 @@
+ import * as vscode from "vscode";
+ import * as path from "path";
+ 
++// The texts in the language of the editor: Chinese, or English for everybody else.
++const t = (zh: string, en: string): string =>
++  vscode.env.language.toLowerCase().startsWith("zh") ? zh : en;
++
+ // activate 是扩展生命周期入口：
+ // - 只会在扩展被激活时调用一次。
+ // - 我们在这里注册命令、初始化输出通道等。
+@@ -56,7 +60,7 @@ export function activate(context: vscode.ExtensionContext) {
+         // 1) 参数校验：必须是文件夹
+         if (!uri) {
+           vscode.window.showErrorMessage(
+-            "请选择一个文件夹后再使用“在蓝图中打开”。"
++            t("请选择一个文件夹后再使用“在蓝图中打开”。", "Select a folder first, then open it as a blueprint.")
+           );
+           output.appendLine("[command:openInBlueprint] aborted: uri is empty");
+           return;
+@@ -65,7 +69,7 @@ export function activate(context: vscode.ExtensionContext) {
+         try {
+           const stat = await vscode.workspace.fs.stat(uri);
+           if (stat.type !== vscode.FileType.Directory) {
+-            vscode.window.showErrorMessage("“在蓝图中打开”仅支持文件夹。");
++            vscode.window.showErrorMessage(t("“在蓝图中打开”仅支持文件夹。", "Only a folder can be opened as a blueprint."));
+             output.appendLine(
+               `[command:openInBlueprint] aborted: not a directory type=${stat.type}`
+             );
+@@ -73,7 +77,7 @@ export function activate(context: vscode.ExtensionContext) {
+           }
+         } catch (err) {
+           vscode.window.showErrorMessage(
+-            `无法读取所选目录信息：${
++            `${t("无法读取所选目录信息：", "The folder could not be read: ")}${
+               err instanceof Error ? err.message : String(err)
+             }`
+           );
+@@ -86,7 +90,7 @@ export function activate(context: vscode.ExtensionContext) {
+         }
+ 
+         // 2) 扫描目录：把磁盘文件夹转成内存树
+-        notifyInfo(`Project Blueprint：正在打开 ${uri.fsPath}`);
++        notifyInfo(`Project Blueprint: ${t("正在打开", "opening")} ${uri.fsPath}`);
+         output.appendLine(
+           `[command:openInBlueprint] opening webview for ${uri.fsPath}`
+         );
+@@ -108,7 +112,7 @@ export function activate(context: vscode.ExtensionContext) {
+           output.appendLine("[scan] done");
+         } catch (err) {
+           vscode.window.showErrorMessage(
+-            `扫描目录失败：${err instanceof Error ? err.message : String(err)}`
++            `${t("扫描目录失败：", "The folder could not be read: ")}${err instanceof Error ? err.message : String(err)}`
+           );
+           output.appendLine(
+             `[scan] failed err=${
+@@ -173,7 +177,7 @@ export function activate(context: vscode.ExtensionContext) {
+                   await vscode.window.showTextDocument(doc, { preview: false });
+                 } catch (err) {
+                   vscode.window.showErrorMessage(
+-                    `导出失败：${
++                    `${t("导出失败：", "The export failed: ")}${
+                       err instanceof Error ? err.message : String(err)
+                     }`
+                   );
+@@ -204,7 +208,7 @@ export function activate(context: vscode.ExtensionContext) {
+ 
+         if (!uri) {
+           vscode.window.showErrorMessage(
+-            "请选择一个文件夹后再使用“生成项目蓝图”。"
++            t("请选择一个文件夹后再使用“生成项目蓝图”。", "Select a folder first, then write its blueprint.")
+           );
+           output.appendLine(
+             "[command:generateBlueprintMarkdown] aborted: uri is empty"
+@@ -215,7 +219,7 @@ export function activate(context: vscode.ExtensionContext) {
+         try {
+           const stat = await vscode.workspace.fs.stat(uri);
+           if (stat.type !== vscode.FileType.Directory) {
+-            vscode.window.showErrorMessage("“生成项目蓝图”仅支持文件夹。");
++            vscode.window.showErrorMessage(t("“生成项目蓝图”仅支持文件夹。", "Only a folder has a blueprint to write."));
+             output.appendLine(
+               `[command:generateBlueprintMarkdown] aborted: not a directory type=${stat.type}`
+             );
+@@ -223,7 +227,7 @@ export function activate(context: vscode.ExtensionContext) {
+           }
+         } catch (err) {
+           vscode.window.showErrorMessage(
+-            `无法读取所选目录信息：${
++            `${t("无法读取所选目录信息：", "The folder could not be read: ")}${
+               err instanceof Error ? err.message : String(err)
+             }`
+           );
+@@ -235,7 +239,7 @@ export function activate(context: vscode.ExtensionContext) {
+           return;
+         }
+ 
+-        notifyInfo(`Project Blueprint：正在生成 ${uri.fsPath} 的项目蓝图`);
++        notifyInfo(`Project Blueprint: ${t("正在生成项目蓝图", "writing the blueprint of")} ${uri.fsPath}`);
+         output.appendLine(
+           `[command:generateBlueprintMarkdown] generating for ${uri.fsPath}`
+         );
+@@ -255,7 +259,7 @@ export function activate(context: vscode.ExtensionContext) {
+           output.appendLine("[generateBlueprintMarkdown] scan done");
+         } catch (err) {
+           vscode.window.showErrorMessage(
+-            `扫描目录失败：${err instanceof Error ? err.message : String(err)}`
++            `${t("扫描目录失败：", "The folder could not be read: ")}${err instanceof Error ? err.message : String(err)}`
+           );
+           output.appendLine(
+             `[generateBlueprintMarkdown] scan failed err=${
+@@ -271,12 +275,12 @@ export function activate(context: vscode.ExtensionContext) {
+           output.appendLine(
+             `[generateBlueprintMarkdown] written file=${exportUri.fsPath}`
+           );
+-          notifyInfo(`已生成：${exportUri.fsPath}`);
++          notifyInfo(`${t("已生成：", "Written: ")}${exportUri.fsPath}`);
+           const doc = await vscode.workspace.openTextDocument(exportUri);
+           await vscode.window.showTextDocument(doc, { preview: false });
+         } catch (err) {
+           vscode.window.showErrorMessage(
+-            `生成失败：${err instanceof Error ? err.message : String(err)}`
++            `${t("生成失败：", "Writing failed: ")}${err instanceof Error ? err.message : String(err)}`
+           );
+           output.appendLine(
+             `[generateBlueprintMarkdown] failed err=${
+@@ -312,7 +316,7 @@ export function activate(context: vscode.ExtensionContext) {
+       }`
+     );
+     vscode.window.showErrorMessage(
+-      `Project Blueprint 激活失败：${
++      `Project Blueprint ${t("激活失败：", "did not start: ")}${
+         err instanceof Error ? err.message : String(err)
+       }`
+     );
+@@ -430,17 +434,17 @@ function getWebviewHtml(webview: vscode.Webview): string {
+ </head>
+ <body>
+ 	<div class="toolbar">
+-		<button id="exportMdBtn" type="button">导出为 Markdown</button>
++		<button id="exportMdBtn" type="button">${t("导出为 Markdown", "Export as Markdown")}</button>
+ 	</div>
+ 	<div class="content">
+ 		<div class="hint">
+-			<div>Webview 已启动。下一步会在这里渲染目录树并实现键盘编辑。</div>
+-			<div>快捷键预期：</div>
+-			<div><span class="kbd">Enter</span> 新建文件夹</div>
+-			<div><span class="kbd">Tab</span> 新建文件</div>
+-			<div><span class="kbd">F2</span> 重命名</div>
+-			<div><span class="kbd">Delete</span> 删除</div>
+-			<div><span class="kbd">Ctrl</span> + <span class="kbd">S</span> 导出 Markdown</div>
++			<div>${t("Webview 已启动。下一步会在这里渲染目录树并实现键盘编辑。", "Edit the tree below. Nothing on disk changes until you export it.")}</div>
++			<div>${t("快捷键预期：", "Keys:")}</div>
++			<div><span class="kbd">Enter</span> ${t("新建文件夹", "New folder")}</div>
++			<div><span class="kbd">Tab</span> ${t("新建文件", "New file")}</div>
++			<div><span class="kbd">F2</span> ${t("重命名", "Rename")}</div>
++			<div><span class="kbd">Delete</span> ${t("删除", "Delete")}</div>
++			<div><span class="kbd">Ctrl</span> + <span class="kbd">S</span> ${t("导出 Markdown", "Export as Markdown")}</div>
+ 		</div>
+ 		<div id="tree" class="tree" tabindex="0" aria-label="Blueprint tree"></div>
+ 	</div>
+@@ -579,7 +583,7 @@ function getWebviewHtml(webview: vscode.Webview): string {
+ 			if (!rootEl) return;
+ 			rootEl.innerHTML = '';
+ 			if (!treeState) {
+-				rootEl.textContent = '正在加载目录树...';
++				rootEl.textContent = '${t("正在加载目录树...", "Reading the folder...")}';
+ 				return;
+ 			}
+ 
+@@ -1166,7 +1170,7 @@ async function exportTreeMarkdownToFolder(
+     }
+   }
+ 
+-  throw new Error("无法生成可用的导出文件名。请检查目录权限或清理同名文件。");
++  throw new Error(t("无法生成可用的导出文件名。请检查目录权限或清理同名文件。", "No free file name was left. Check the folder's permissions, or remove old blueprint files."));
+ }
+ 
+ function tryParseTreeFromWebview(value: unknown): BlueprintTreeNode | null {

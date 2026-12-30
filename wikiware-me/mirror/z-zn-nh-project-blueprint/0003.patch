@@ -1,0 +1,13 @@
+diff --git a/src/extension.ts b/src/extension.ts
+index 8f647ec..c2ed7b1 100644
+--- a/src/extension.ts
++++ b/src/extension.ts
+@@ -652,6 +652,8 @@ function getWebviewHtml(webview: vscode.Webview): string {
+ 					}
+ 				});
+ 				input.addEventListener('blur', () => {
++					// Taking the field away after Escape also ends in a blur, and must not save the name.
++					if (editingId !== node.id) return;
+ 					commitRename(node.id, input.value);
+ 				});
+ 				labelSpan.appendChild(input);

@@ -1,0 +1,61 @@
+{
+  "hosting": {
+    "public": "public",
+    "ignore": [],
+    "rewrites": [
+      {
+        "source": "!/_/**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "!/_/run/**",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.githubusercontent.com https://img.shields.io https://github.com; media-src https://*.githubusercontent.com; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://firestore.googleapis.com https://openrouter.ai; frame-src 'self' https://bloomwinnow.firebaseapp.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/[^/]+/.+",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex"
+          }
+        ]
+      },
+      {
+        "source": "/_/run/*.html",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://esm.run https://code.jquery.com https://ajax.googleapis.com https://stackpath.bootstrapcdn.com https://maxcdn.bootstrapcdn.com https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com https://use.fontawesome.com https://kit.fontawesome.com https://ka-f.fontawesome.com https://threejs.org https://d3js.org https://cdn.skypack.dev; style-src 'unsafe-inline' blob: data: https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://esm.run https://code.jquery.com https://ajax.googleapis.com https://stackpath.bootstrapcdn.com https://maxcdn.bootstrapcdn.com https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com https://use.fontawesome.com https://kit.fontawesome.com https://ka-f.fontawesome.com https://threejs.org https://d3js.org https://cdn.skypack.dev; img-src blob: data: https://raw.githubusercontent.com https://*.githubusercontent.com https://images.unsplash.com https://picsum.photos https://fastly.picsum.photos https://i.imgur.com https://upload.wikimedia.org https://img.shields.io https://placehold.co https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://esm.run https://code.jquery.com https://ajax.googleapis.com https://stackpath.bootstrapcdn.com https://maxcdn.bootstrapcdn.com https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com https://use.fontawesome.com https://kit.fontawesome.com https://ka-f.fontawesome.com https://threejs.org https://d3js.org https://cdn.skypack.dev; media-src blob: data: https://raw.githubusercontent.com; font-src data: https://raw.githubusercontent.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://esm.run https://code.jquery.com https://ajax.googleapis.com https://stackpath.bootstrapcdn.com https://maxcdn.bootstrapcdn.com https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com https://use.fontawesome.com https://kit.fontawesome.com https://ka-f.fontawesome.com https://threejs.org https://d3js.org https://cdn.skypack.dev; connect-src blob: data: https://raw.githubusercontent.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://esm.run https://code.jquery.com https://ajax.googleapis.com https://stackpath.bootstrapcdn.com https://maxcdn.bootstrapcdn.com https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com https://use.fontawesome.com https://kit.fontawesome.com https://ka-f.fontawesome.com https://threejs.org https://d3js.org https://cdn.skypack.dev; worker-src blob: data:; frame-src blob: data:; form-action 'none'; base-uri https://raw.githubusercontent.com; frame-ancestors 'self'"
+          }
+        ]
+      }
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

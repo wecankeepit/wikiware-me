@@ -1,0 +1,54 @@
+diff --git a/src/app.ts b/src/app.ts
+index f444e1c..1e4aea7 100644
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -113,6 +113,20 @@ function createLabelSprite(text: string, scale: number = 8.0) {
+   return sprite
+ }
+ 
++// The Earth starts in the middle and takes up a little under half of the window's shorter side. The solar system keeps its own, smaller scale.
++const SOLAR_SCALE = 0.5
++let earthScale = SOLAR_SCALE
++function centerGlobe(cam: any) {
++  if (!cam || !cam.fov || isSolarSystem) return
++  const eye = cam.getWorldPosition(new T.Vector3())
++  const distance = eye.distanceTo(mapGroup.position)
++  mapGroup.position.copy(eye).add(cam.getWorldDirection(new T.Vector3()).multiplyScalar(distance))
++  mapGroup.userData.originPos = mapGroup.position.clone()
++  const half = Math.tan(cam.fov * Math.PI / 360) * Math.min(1, window.innerWidth / window.innerHeight)
++  earthScale = distance * Math.sin(Math.atan(half * 0.45))
++  mapGroup.scale.set(earthScale, earthScale, earthScale)
++}
++
+ function getTex(name: string) {
+   try {
+     switch(name) {
+@@ -536,6 +550,10 @@ function buildMap(scene: any) {
+     if (sliderBox) sliderBox.style.display = isSolarSystem ? 'flex' : 'none'
+ 
+     selectedPlanet = null // Reset selection on toggle
++    if (earthScale !== SOLAR_SCALE) {
++      const s = isSolarSystem ? SOLAR_SCALE : earthScale
++      mapGroup.scale.set(s, s, s)
++    }
+ 
+     if (!isSolarSystem) {
+       focusOnPlanet(globeGroup) // Smoothly animate back to Earth
+@@ -1080,7 +1098,7 @@ ecs.registerBehavior((w: any) => {
+ 
+       // Update Moon Position and Rotation
+       if (moonMesh) {
+-        const orbitRadius = 2.5
++        const orbitRadius = 1.8 // closer than before, so that it does not come too near the camera
+         moonMesh.position.x = Math.cos(time * 0.13) * orbitRadius
+         moonMesh.position.z = Math.sin(time * 0.13) * orbitRadius
+         moonMesh.position.y = Math.sin(time * 0.13) * 0.5
+@@ -1197,6 +1215,8 @@ ecs.registerBehavior((w: any) => {
+     mapGroup.position.y -= 0.5 
+     mapGroup.rotation.x = -Math.PI / 6 // Tilt globe to look down on it natively in desktop
+     mapGroup.userData.originPos = mapGroup.position.clone()
++    // The scene's own camera takes over right after this.
++    if (!hasCameraEngine) setTimeout(() => centerGlobe(w.three.activeCamera))
+   }
+ 
+   // Animation loop to perform hit test and place reticle + mapGroup

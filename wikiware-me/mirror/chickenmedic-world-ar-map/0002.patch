@@ -1,0 +1,27 @@
+diff --git a/src/app.ts b/src/app.ts
+index 4198dec..f444e1c 100644
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -696,6 +696,14 @@ function buildMap(scene: any) {
+   document.body.appendChild(popup)
+ }
+ 
++// The map shortens some names; the country facts are filed under the full ones.
++const fullNames: Record<string, string> = {
++  'W. Sahara': 'Western Sahara', 'Dem. Rep. Congo': 'DR Congo', 'Dominican Rep.': 'Dominican Republic',
++  'Falkland Is.': 'Falkland Islands', 'Fr. S. Antarctic Lands': 'French Southern and Antarctic Lands',
++  'Central African Rep.': 'Central African Republic', 'Eq. Guinea': 'Equatorial Guinea', 'Turkey': 'Türkiye',
++  'Solomon Is.': 'Solomon Islands', 'Bosnia and Herz.': 'Bosnia and Herzegovina', 'S. Sudan': 'South Sudan',
++}
++
+ function showPopup(countryName: string, isPlanet: boolean = false, isMoon: boolean = false, moonRadius: number = 0) {
+   if (capitalMarker) capitalMarker.visible = false
+   const popup = document.getElementById('country-popup')
+@@ -771,6 +779,7 @@ function showPopup(countryName: string, isPlanet: boolean = false, isMoon: boole
+     return
+   }
+ 
++  countryName = fullNames[countryName] || countryName
+   popup.innerHTML = `
+     <h3 style="margin: 0 0 10px 0; font-size: 18px; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 5px;">${countryName}</h3>
+     <div style="font-size: 14px; margin-bottom: 5px; color: #ccc;">Fetching data...</div>

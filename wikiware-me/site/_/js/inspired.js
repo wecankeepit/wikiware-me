@@ -158,8 +158,9 @@ export function used(html, width = 1000) {
   });
 }
 /** The texts that tell what a repository does: what its page uses, what was prepared of it, or else its README. */
-export async function textsOf({ t, how }) {
+export async function textsOf({ t, how: asked }) {
   if (t.files) return t.files;
+  const how = asked.how === 'server' ? asked.or : asked;
   const paths = t.tree.filter((f) => !f.dir).map((f) => f.path), read = (p) => textOf(t, p);
   if (how.how === 'page') return reach(how.page, paths, read);
   if (how.how === 'build') return Object.fromEntries((await Promise.all([...paths.filter((x) => /^readme[^/]*$/i.test(x)).slice(0, 1), ...sourcesOf(how.app, paths)].map(async (p) => [p, await read(p)]))).filter(([, text]) => text));

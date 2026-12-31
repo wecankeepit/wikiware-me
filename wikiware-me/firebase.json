@@ -70,6 +70,15 @@
             "value": "sandbox allow-scripts; default-src 'none'; script-src 'self' https://wikiware.me https://www.wikiware.me https://wikiware-me.web.app blob: 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self' https://wikiware.me https://www.wikiware.me https://wikiware-me.web.app blob: data: https://raw.githubusercontent.com https://registry.npmjs.org; worker-src blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self' https://wikiware.me https://www.wikiware.me https://wikiware-me.web.app"
           }
         ]
+      },
+      {
+        "source": "/_/run/serve/index.html",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "sandbox allow-scripts; default-src 'none'; script-src 'self' https://wikiware.me https://www.wikiware.me https://wikiware-me.web.app blob: 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self' https://wikiware.me https://www.wikiware.me https://wikiware-me.web.app blob: data: https://raw.githubusercontent.com https://registry.npmjs.org; worker-src blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self' https://wikiware.me https://www.wikiware.me https://wikiware-me.web.app"
+          }
+        ]
       }
     ]
   },

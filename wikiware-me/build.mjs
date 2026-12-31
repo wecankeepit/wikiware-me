@@ -6,7 +6,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFil
 import { createRequire } from 'node:module';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { make } from './kit/build/make.mjs';
+import { make, makeServer } from './kit/build/make.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [work, out, state = join(here, 'mirror')] = process.argv.slice(2).map((p) => resolve(p));
@@ -38,7 +38,7 @@ if (!existsSync(join(kit, 'package-lock.json')) || readFileSync(join(kit, 'packa
   mkdirSync(kit, { recursive: true }); for (const f of ['package.json', 'package-lock.json']) cpSync(join(here, 'kit/build', f), join(kit, f));
   sh('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], kit);
 }
-await make(kit, join(o, 'run/build/kit'));
+await make(kit, join(o, 'run/build/kit')); await makeServer(kit, join(o, 'run/serve/kit'));
 const account = readFileSync(join(here, '../wikiware/browser/account.js'), 'utf8');
 writeFileSync(join(o, 'js/wikiware/account.js'), /^export /m.test(account) ? account : `${account}\nexport { BLOOMWINNOW, accountWindow, ownAccount };\n`);
 for (const f of ['box.js', 'look.js', 'pictures.js', 'tally.js', 'visited.js']) cpSync(join(here, '../wikiware/browser', f), join(o, 'js/wikiware', f));

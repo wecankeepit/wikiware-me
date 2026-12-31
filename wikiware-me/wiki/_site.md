@@ -85,7 +85,8 @@ These keep visitors safe. They are part of the site's program, so an edit of thi
 As of 31 December 2026:
 
 - Pages, apps, changes by request with the story behind them, *-inspired* apps, first drafts, and the visitor's own AI work.
-- Web apps that have to be built from their source first are built in the visitor's own browser, which takes 5 to 60 seconds. Those that can't be built, or that need a server of their own, are refused with the reason.
+- Web apps that have to be built from their source first are built in the visitor's own browser, which takes 5 to 60 seconds. Those that can't be built are refused with the reason.
+- Small servers written in JavaScript run in the visitor's own browser too. What a visitor saves there is private to them: it is scrambled in their browser before it is stored, a panel at the app says where it is, and they can delete it. Data unused for 60 days may be removed. Larger servers, and those in other languages, are refused with the reason.
 - Several repositories can be put together, but with free AI the result is often unfinished.
 - Backing a page, permanent edits and nightly upkeep are not switched on. They need a small server that doesn't exist yet. Until then every edit is kept as a proposal.
 - First drafts, *-inspired* apps and combinations are kept in the browser that asked for them, and travel by shared link.

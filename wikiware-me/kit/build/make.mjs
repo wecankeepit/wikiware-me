@@ -1,6 +1,7 @@
-// make.mjs: bundles the tools that the builder in the visitor's browser needs (site/_/run/build/). build.mjs calls it.
-//   make(<folder with node_modules>, <output folder>)
+// make.mjs: bundles the tools that the builder in the visitor's browser needs (site/_/run/build/), and what small servers find there instead of Node (site/_/run/serve/). build.mjs calls it.
+//   make(<folder with node_modules>, <output folder>), makeServer(<the same>, <output folder>)
 import { createRequire } from 'node:module'; import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
+const POLY = { buffer: 'buffer/', process: 'process/browser.js', events: 'events/', util: 'util/', url: 'url/', querystring: 'querystring-es3', stream: 'stream-browserify', assert: 'assert/', crypto: 'crypto-browserify', string_decoder: 'string_decoder/', os: 'os-browserify/browser.js', punycode: 'punycode/', path: 'path-browserify' };
 export async function make(mods, out) {
 const req = createRequire(join(mods, 'x.js')), esbuild = req('esbuild'), here = dirname(fileURLToPath(import.meta.url));
 mkdirSync(out, { recursive: true });
@@ -28,7 +29,20 @@ const lock = JSON.parse(readFileSync(join(mods, 'package-lock.json'), 'utf8')).p
 writeFileSync(join(out, 'esbuild.js'), `export const url = ${JSON.stringify(lock.resolved)}, integrity = ${JSON.stringify(lock.integrity)};
 `);
 // Node's own modules that packages may ask for in a browser, as webpack 4 and Parcel give them
-const POLY = { buffer: 'buffer/', process: 'process/browser.js', events: 'events/', util: 'util/', url: 'url/', querystring: 'querystring-es3', stream: 'stream-browserify', assert: 'assert/', crypto: 'crypto-browserify', string_decoder: 'string_decoder/', os: 'os-browserify/browser.js', punycode: 'punycode/', path: 'path-browserify' };
 for (const [name, from] of Object.entries(POLY)) await esbuild.build({ bundle: true, format: 'cjs', minify: true, platform: 'browser', target: 'es2020', nodePaths: [nm], define: { global: 'globalThis' }, stdin: { contents: `module.exports=require(${JSON.stringify(from)})`, resolveDir: mods }, outfile: join(out, `node/${name}.js`), logLevel: 'error',
   plugins: [{ name: 'n', setup(b) { b.onResolve({ filter: /^(stream|util|buffer|events|assert|string_decoder|process|vm)$/ }, (a) => (a.path === 'vm' ? { path: 'vm', namespace: 'e' } : { path: req.resolve(POLY[a.path]) })); b.onLoad({ filter: /.*/, namespace: 'e' }, () => ({ contents: '' })); } }], inject: [] });
+}
+/** Node, MongoDB, SQLite and MySQL as far as a small server needs them. PostgreSQL itself (10 MB) comes to the visitor from npm, as published, like esbuild. */
+export async function makeServer(mods, out) {
+const req = createRequire(join(mods, 'x.js')), esbuild = req('esbuild'), here = dirname(fileURLToPath(import.meta.url)), nm = join(mods, 'node_modules'); mkdirSync(out, { recursive: true });
+const none = (b) => b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'module.exports = {}' })), shared = { bundle: true, minify: true, platform: 'browser', target: 'es2022', nodePaths: [nm], logLevel: 'warning', define: { 'process.env.NODE_ENV': '"production"' } };
+const node = { name: 'node', setup(b) {
+  b.onResolve({ filter: /^(buffer|events|util|stream|string_decoder|assert|process|url)(\/|\/browser\.js)?$/ }, (a) => { const n = a.path.replace(/\/.*$/, ''); return { path: n === 'stream' ? req.resolve('readable-stream') : req.resolve(POLY[n]) }; });
+  b.onResolve({ filter: /^vm$/ }, () => ({ path: 'vm', namespace: 'none' })); none(b);
+} };
+for (const n of ['core', 'mongo', 'sql']) await esbuild.build({ ...shared, format: 'iife', entryPoints: [join(here, 'srv', `${n}.js`)], outfile: join(out, `${n}.js`), plugins: [node], define: { ...shared.define, global: 'globalThis' }, banner: { js: 'globalThis.process??={env:{},version:"v22.0.0",versions:{},nextTick:(f,...a)=>queueMicrotask(()=>f(...a))};' } });
+for (const [from, to] of [['js', 'sqlite.js'], ['wasm', 'sql-wasm-browser.wasm']]) copyFileSync(join(nm, `sql.js/dist/sql-wasm-browser.${from}`), join(out, to));
+await esbuild.build({ ...shared, format: 'esm', stdin: { contents: "export { PGlite } from '@electric-sql/pglite';", resolveDir: mods }, external: ['node:*'], outfile: join(out, 'pglite.js'), plugins: [{ name: 'none', setup(b) { b.onResolve({ filter: /^(fs|path|url|module|util|stream|zlib|crypto)(\/promises)?$/ }, () => ({ path: 'x', namespace: 'none' })); none(b); } }] });
+const lock = JSON.parse(readFileSync(join(mods, 'package-lock.json'), 'utf8')).packages['node_modules/@electric-sql/pglite'];
+writeFileSync(join(out, 'postgres.js'), `export const url = ${JSON.stringify(lock.resolved)}, integrity = ${JSON.stringify(lock.integrity)};\n`);
 }

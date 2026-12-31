@@ -1,19 +1,50 @@
 rules_version = '2';
 // Anybody may leave something and open a shared branch whose number they were given. The upkeep run reads the rest with the owner's account. One list is public: `apps`, which holds each
-// repository opened here and when that last happened, as told by the server's clock, and nothing about who opened it. Nobody can delete from a browser.
+// repository opened here and when that last happened, as told by the server's clock, and nothing about who opened it.
+// Everything but that list has a fixed amount of room, so that nobody can fill the free gigabyte: 512 MB for `blocks`, 300 for `branches`, 120 for `visits`, 30 for `proposals`.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function text(name, most) { return request.resource.data[name] is string && request.resource.data[name].size() <= most; }
+    function text(name, most) { return request.resource.data[name] is string && request.resource.data[name].toUtf8().size() <= most; }
     function app() { return text('app', 141) && request.resource.data.app.matches('^[A-Za-z0-9+-]+/[A-Za-z0-9_.-]+$'); }
+    // A branch or a proposal comes together with one of its kind's numbered places, which names it. A place is taken once, and is free again when what it names is gone.
+    function placed(kind, id) { return id.size() == 15 && text('n', 4) && getAfter(/databases/$(database)/documents/places/$(kind + '-' + request.resource.data.n)).data.id == id; }
+    match /places/{place} {
+      function kind() { return place.split('-')[0]; }
+      function there(id) { return exists(/databases/$(database)/documents/$(kind())/$(id)); }
+      function taken() { let id = request.resource.data.id; return place.matches('^(branches-[0-9]{1,3}|proposals-[0-9]{1,3})$') && !place.matches('^.*-0[0-9]+$') && request.resource.data.keys().hasOnly(['id']) && id is string && id.matches('^[a-z0-9]{15}$')
+        && !there(id) && existsAfter(/databases/$(database)/documents/$(kind())/$(id)); }
+      allow create: if taken();
+      allow update: if !there(resource.data.id) && taken();
+    }
     match /apps/{id} {
       allow list: if request.query.limit <= 100;
       allow create, update: if request.resource.data.keys().hasOnly(['app', 'at']) && app() && request.resource.data.app.matches('^[A-Za-z0-9-]+/.+$') && id == request.resource.data.app.lower().replace('/', '~') && request.resource.data.at == request.time;
     }
     match /branches/{id} {
       allow get: if true;
-      allow create: if id.size() == 15 && request.resource.data.keys().hasOnly(['app', 'name', 'from', 'changes']) && app() && text('name', 100) && text('from', 200) && text('changes', 300000);
+      allow create: if request.resource.data.keys().hasOnly(['app', 'name', 'from', 'changes', 'n']) && app() && text('name', 400) && text('from', 800) && text('changes', 300000) && placed('branches', id);
     }
-    match /proposals/{id} { allow create: if id.size() == 15 && request.resource.data.keys().hasOnly(['app', 'text', 'why']) && app() && text('text', 30000) && text('why', 1000); }
-    match /visits/{id} { allow create: if id.size() == 15 && request.resource.data.keys().hasOnly(['app', 'steps']) && app() && text('steps', 60000); }
+    match /proposals/{id} { allow create: if request.resource.data.keys().hasOnly(['app', 'text', 'why', 'n']) && app() && text('text', 30000) && text('why', 4000) && placed('proposals', id); }
+    // There are 2,000 numbered visits and no way to make another. A new one may take the number of one that is over 14 days old: the nightly run reads each once and looks back a week at most (loop/signals.js).
+    match /visits/{n} {
+      function wellMade() { return n.matches('^(0|[1-9][0-9]{0,2}|1[0-9]{3})$') && request.resource.data.keys().hasOnly(['app', 'steps', 'at']) && app() && text('steps', 60000) && request.resource.data.at == request.time; }
+      allow create: if wellMade();
+      allow update: if wellMade() && request.time > resource.data.at + duration.value(14, 'd');
+    }
+    // What visitors' small servers save (site/_/js/keep.js). There are 8,000 blocks of at most 64,000 bytes and no way to make another.
+    // A block is scrambled in the visitor's browser, with a key that never leaves it. So anybody may fetch one, and only its owner can read it.
+    // Only its owner can change it: each write shows the word whose hash the write before it left behind, and leaves the hash of a new one. A word that was shown is worth nothing any more.
+    // A block nobody has written to for 60 days, or that its owner has emptied, is free for the next one, whose write replaces what was in it.
+    match /blocks/{n} {
+      function sent() { return request.resource.data; }
+      function wellMade() { return n.matches('^(0|[1-9][0-9]{0,2}|[1-7][0-9]{3})$') && sent().keys().hasOnly(['d', 's', 'lock', 'open', 'at']) && sent().d is bytes && sent().d.size() <= 64000 && sent().s is string && sent().s.size() == 32
+        && sent().lock is string && sent().lock.matches('^[0-9a-f]{64}$') && sent().open is string && sent().open.size() == 64 && sent().at == request.time; }
+      function isFree() { return resource.data.d.size() == 0 || request.time > resource.data.at + duration.value(60, 'd'); }
+      function isOwners() { return hashing.sha256(sent().open).toHexString().lower() == resource.data.lock; }
+      allow get: if true;
+      allow create: if wellMade();
+      allow update: if wellMade() && (isFree() || isOwners());
+      allow delete: if resource.data.d.size() == 0;
+    }
   }
 }

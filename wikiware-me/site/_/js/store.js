@@ -4,13 +4,22 @@
  */
 const PROJECT = 'wikiware-me', DOCS = `projects/${PROJECT}/databases/(default)/documents`, PLACE = `https://firestore.googleapis.com/v1/${DOCS}`, KEY = 'your-firebase-web-key';   // public by design
 const id = () => Array.from(crypto.getRandomValues(new Uint8Array(15)), (n) => 'abcdefghijkmnpqrstuvwxyz23456789'[n % 32]).join('');
-async function add(kind, fields, leaving = false) {
-  const name = id();
-  const body = JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { stringValue: String(v) }])) });
-  const res = await fetch(`${PLACE}/${kind}?documentId=${name}&key=${KEY}`, { method: 'POST', keepalive: leaving && body.length < 60_000, headers: { 'Content-Type': 'application/json' }, body });
-  if (!res.ok) throw new Error(`${kind}: ${res.status}`);
-  return name;
+/** Where the data of apps with a small server is kept (keep.js). */
+export const DATA = { base: PLACE, tail: `?key=${KEY}` };
+// There is room for so many of each and no more, so that nobody can fill the free gigabyte (firestore.rules). A branch or a proposal takes a numbered place, any that is free.
+// A visit is itself numbered, and takes any number that is free or whose visit is over 14 days old. One write, because the browser may be closing.
+const ROOM = { branches: 1000, visits: 2000, proposals: 1000 };
+async function add(kind, fields) {
+  for (let tries = 0; ; tries += 1) {
+    const name = id(), n = String(Math.floor(Math.random() * ROOM[kind])), texts = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { stringValue: String(v) }]));
+    const visit = kind === 'visits', body = JSON.stringify({ writes: visit ? [{ update: { name: `${DOCS}/visits/${n}`, fields: texts(fields) }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }]
+      : [{ update: { name: `${DOCS}/${kind}/${name}`, fields: texts({ ...fields, n }) } }, { update: { name: `${DOCS}/places/${kind}-${n}`, fields: texts({ id: name }) } }] });
+    const res = await fetch(`${PLACE}:commit?key=${KEY}`, { method: 'POST', keepalive: visit && body.length < 60_000, headers: { 'Content-Type': 'application/json' }, body });
+    if (res.ok) return name;
+    if (res.status !== 403 || tries > 8) throw new Error(`${kind}: ${res.status}`);
+  }
 }
+const cut = (text, most) => new TextDecoder().decode(new TextEncoder().encode(text).subarray(0, most)).replace(/\uFFFD+$/, '');   // the rules count bytes
 export const shareBranch = ({ app, name, from, changes }) => add('branches', { app, name: name.slice(0, 100), from: JSON.stringify(from), changes: JSON.stringify(changes) });
 export async function openBranch(name) {
   if (!/^[a-z0-9]{15}$/.test(name)) return null;
@@ -19,8 +28,8 @@ export async function openBranch(name) {
   const { fields: f } = await res.json();
   return { id: name, app: f.app.stringValue, name: f.name.stringValue, from: JSON.parse(f.from.stringValue), changes: JSON.parse(f.changes.stringValue) };
 }
-export const propose = ({ app, text, why }) => add('proposals', { app, text: text.slice(0, 30_000), why: why.slice(0, 1000) });
-export const visited = (app, steps) => add('visits', { app, steps: JSON.stringify(steps.slice(-200)).slice(0, 60_000) }, true);
+export const propose = ({ app, text, why }) => add('proposals', { app, text: cut(text, 30_000), why: cut(why, 4000) });
+export const visited = (app, steps) => add('visits', { app, steps: cut(JSON.stringify(steps.slice(-200)), 60_000) });
 
 /** The sitemap's list: the repositories opened here, latest activity first. */
 const post = async (what, body) => { const res = await fetch(`${PLACE}:${what}?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!res.ok) throw new Error(`${what}: ${res.status}`); return res.json(); };

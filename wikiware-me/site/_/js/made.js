@@ -16,6 +16,8 @@ const words = {
   blank: () => ({ kind: 'build', why: 'It was built from its source, but its page stays empty here. Often that means it needs a server or a key of its own.' }),
   signin: () => ({ kind: 'signin', why: WHY.signin }),
 };
+words.program = () => ({ kind: 'server', why: WHY.program });
+words.start = (t) => ({ kind: 'server', why: `It has a server of its own, which did not start here: ${short(t)}` });
 export const refused = (stage, text = '') => (words[stage] || ((x) => ({ kind: 'build', why: `It has to be built first, and that did not work: ${short(x)}` })))(text);
 
 /** `over`: texts that are here already, a visitor's changes among them. Gives what built.js runs, and in `source` the texts it is made of. A failure has .stage and the builder's words. */

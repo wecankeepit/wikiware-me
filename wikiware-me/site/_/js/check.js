@@ -2,15 +2,18 @@
  * check.js: whether a repository can run on wikiware.me, and how. Technical grounds only; a missing licence fails nobody.
  * The page asks it in the visitor's browser, and test/judge.mjs asks it about the random draw, so both give the same answer.
  *
- *   await check({ repo, paths, read, known })  ->  { how: 'page', page } | { how: 'build', app } | { how: 'recipe' | 'live', ...known } | { how: null, kind, why }
+ *   await check({ repo, paths, read, known })  ->  { how: 'page', page } | { how: 'build', app } | { how: 'server', or }
+ *                                                | { how: 'recipe' | 'live', ...known } | { how: null, kind, why }
  *
  *   paths   every file of the repository
  *   read    async (path) -> its text
  *   kind    the reason in one word, a key of WHY
  *   app     { dir, kind, page }: what run/build/builder.js is to build. Whether that works shows only when it is tried (made.js).
+ *   or      what it is without its server, in case that doesn't start: any of the other answers. server.js tries it.
  *   known   what somebody already prepared for this repository (apps.json), if anything
  */
 import { UNABLE, able, choose, find } from '../run/build/find.js';
+import { asksServer, findServer, works } from '../run/serve/find.js';
 
 const NOT_ITS_OWN = /(^|\/)(node_modules|vendor|bower_components|\.venv\w*|venv|site-packages|\.git)\//;
 const HOMES = ['', 'docs/', 'dist/', 'build/', 'public/', 'www/', 'site/', 'html/', 'web/', 'app/', 'src/'];
@@ -55,7 +58,7 @@ const most = (paths) => TONGUES.map(([name, rule]) => [paths.filter((p) => rule.
 
 export const WHY = {
   template: 'Its page is filled in by a server. wikiware.me runs only what a browser can.',
-  signin: 'It opens with a password field. A sign-in needs a server of its own, and wikiware.me never asks anybody for a password.',
+  signin: 'It opens with a password field, and wikiware.me never asks anybody for a password.',
   server: 'Its page talks to a server of its own, which is not running here.',
   build: 'It is a web app that has to be built from its source first, in a way that wikiware.me can\u2019t do yet.',
   missing: 'Its page needs scripts that are not in the repository.',
@@ -64,6 +67,7 @@ export const WHY = {
   words: 'It is something to read or to look at, with no app in it.',
   folders: 'It has pages in several places, and wikiware.me can\u2019t tell which of them to open.',
   desktop: 'It is a program for a computer, which opens a window of its own and not a page in a browser.',
+  program: 'It is a server that only other programs talk to. It has no page of its own.',
   parts: 'It is code for other programs to use, with no page of its own.',
   source: 'It has to be built from its source first, and wikiware.me found no page in it to start from.',
   unity: 'It is a Unity game, which needs the Unity editor to become something that a browser can run.',
@@ -142,9 +146,24 @@ async function build(own, read, kind) {
   return UNABLE[app.kind] ? { how: null, kind: 'build', why: `It is made with ${UNABLE[app.kind]}, which wikiware.me can\u2019t build yet.` } : no(kind);
 }
 
+// Its page alone shows less than its server would, or nothing.
+const MAY_SERVE = new Set(['build', 'server', 'source', 'missing', 'template', 'empty', 'folders', 'none', 'parts']);
+/** With a small server of its own that does more than hand out files, the repository runs with it (js/server.js). Nobody knows yet whether it starts. */
+async function serve(paths, read, or) {
+  if (or.how ? !/^(page|build)$/.test(or.how) : !MAY_SERVE.has(or.kind) && !/written in \w+Script /.test(or.why)) return or;
+  const own = paths.filter((p) => !NOT_ITS_OWN.test(p)), text = async (p) => (await read(p)) || '', [found] = await findServer(own, text);
+  if (!found || !await works(found, own, text)) return or;
+  if (or.how === 'page' && !asksServer(Object.values(await reach(or.page, paths, text, 20)))) return or;
+  return { how: 'server', or };
+}
+
 export async function check({ paths, read, known }) {
   if (paths.some((p) => p === OFF)) return { how: null, off: true, why: 'Its maker has asked wikiware.me to leave it out.' };
   if (known) return known;
+  return serve(paths, read, await still({ paths, read }));
+}
+/** What it is without a server. */
+async function still({ paths, read }) {
   const own = paths.filter((p) => !NOT_ITS_OWN.test(p));
   if (!own.length) return { how: null, why: 'The repository is empty.' };
   const has = new Set(paths), pages = own.filter((p) => /\.html?$/i.test(p));

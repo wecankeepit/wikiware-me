@@ -1,5 +1,5 @@
 /**
- * live.cjs: a look at the live site after a release. An app of our own goes through its builder and its frame, then two ordinary pages open.
+ * live.cjs: a look at the live site after a release. An app of our own goes through its builder and its frame, then the database is asked to keep, find and delete something, then two ordinary pages open.
  *   NODE_PATH=<folder with playwright> node test/live.cjs [https://wikiware.me] [owner/name] [clone of it, to play GitHub from]
  */
 const { chromium } = require('playwright');
@@ -18,6 +18,16 @@ const { chromium } = require('playwright');
     return { ms, js: got.js.length, files: Object.keys(got.source).length, end, log };
   }, own);
   console.log('own app through the builder:', JSON.stringify(r)); await p.screenshot({ path: `${process.env.OUT || '/tmp'}/live-own.png` });
+  // The database, with the site's own code: something is kept, found again by its private link, and taken away; and a shared version opens.
+  if (local && process.env.FIRESTORE_EMULATOR_HOST) await p.route('https://firestore.googleapis.com/**', async (x) => { const q = x.request(), r2 = await fetch(q.url().replace('https://firestore.googleapis.com', `http://${process.env.FIRESTORE_EMULATOR_HOST}`), { method: q.method(), headers: { 'content-type': 'application/json' }, body: q.postData() || undefined }); return x.fulfill({ status: r2.status, headers: { 'access-control-allow-origin': '*' }, body: await r2.text() }); });
+  if (!local || process.env.FIRESTORE_EMULATOR_HOST) console.log('database:', JSON.stringify(await p.evaluate(async () => {
+    const { keeper } = await import('/_/js/keep.js'), { DATA, openBranch, shareBranch } = await import('/_/js/store.js'), app = 'wecankeepit/live-check', out = {};
+    const a = keeper({ ...DATA, app }); await a.load(); a.put('mongo', 'row', '"kept"'); await a.flush(); out.saved = a.state.place; const link = await a.link();
+    const b2 = keeper({ ...DATA, app, link }); await b2.load(); out.found = b2.rows.mongo.row === '"kept"' && b2.state.place === 'firestore';
+    out.deleted = await b2.forget(); out.block = link?.split('.')[0]; out.left = (await fetch(`${DATA.base}/blocks/${out.block}${DATA.tail}`)).status;
+    try { const id = await shareBranch({ app, name: 'A check after a release', from: { commit: '', main: 0 }, changes: [] }); out.shared = id; out.opened = (await openBranch(id))?.app === app; } catch (e) { out.shared = String(e); }
+    return out;
+  })));
   if (!local) for (const [stem, want] of [['gabrielecirulli/2048', 'shown'], ['ChickenMedic/world-ar-map', 'shown']]) {
     await p.goto(`${S}/${stem}/ware`);
     const end = await p.waitForFunction(() => (document.querySelector('#app')?.dataset.calm ? 'shown' : document.querySelector('#said')?.textContent), null, { timeout: 60000 }).then((h) => h.jsonValue(), () => 'nothing'); console.log(stem, end, end === want ? 'ok' : 'WRONG'); await p.screenshot({ path: `${process.env.OUT || '/tmp'}/live-${stem.split('/')[1]}.png` });

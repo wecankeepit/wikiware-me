@@ -35,6 +35,9 @@ const CASES = [
   ['an app made with Next.js, which has no page file', 'build:next', { 'package.json': '{"scripts":{"build":"next build"},"dependencies":{"next":"14","react":"18"}}', 'pages/index.js': '' }],
   ['an app made with Gatsby', 'Gatsby', { 'package.json': '{"scripts":{"build":"gatsby build"},"dependencies":{"gatsby":"5","react":"18"}}', 'src/pages/index.js': '' }],
   ['an app that opens with a sign-in, before its build', 'signin', { 'package.json': VITE, 'index.html': page('<input type="password">' + module), 'src/main.js': "import 'react';" }],
+  ['a server with a page of its own', 'server', { 'package.json': '{"main":"index.js","scripts":{"start":"node index.js"},"dependencies":{"express":"4"}}', 'index.js': "const app = require('express')();\napp.get('/', (q, r) => r.render('index', { now: Date.now() }));\napp.post('/add', (q, r) => r.redirect('/'));\napp.listen(3000);", 'views/index.ejs': '' }],
+  ['a server beside the app it serves', 'server', { 'package.json': '{"scripts":{"start":"node server.js"},"dependencies":{"express":"4","mongoose":"5"}}', 'server.js': "const app = require('express')(), mongoose = require('mongoose');\napp.get('/api/notes', async (q, r) => r.json(await mongoose.model('N').find()));\napp.listen(3000);", 'client/package.json': VITE, 'client/index.html': page(module), 'client/src/main.js': "import 'react';\nfetch('/api/notes');" }],
+  ['a server whose maker wants to be left out', undefined, { '.nowikiware': '', 'package.json': '{"scripts":{"start":"node index.js"},"dependencies":{"express":"4"}}', 'index.js': "require('express')().listen(3000);" }],
   ['an app whose maker wants to be left out', undefined, { '.nowikiware': '', 'package.json': VITE, 'index.html': page(module), 'src/main.js': "import 'react';" }],
   ['a sign-in', 'signin', { 'index.html': page('<input type="password">') }],
 ];

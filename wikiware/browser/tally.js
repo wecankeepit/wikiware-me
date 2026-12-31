@@ -11,7 +11,7 @@
  */
 const PROPERTY = 'G-79JQMP2Y1S', PRIVACY = 'https://wecankeepit.org/privacy.html';
 // Some public copies may not name the other projects, so what a rule covers isn't listed here by name.
-const OURS = /^(www\.)?(wecankeepit\.org|(ionoff|bloomwinnow|[a-z-]+-aichatbot)\.com|hilink\.app)$|^([a-z0-9-]+-wecankeepit|bitsin|bloomwinnow|googlong|vid2lang)\.web\.app$/;
+const OURS = /^(www\.)?(wecankeepit\.org|(ionoff|bloomwinnow|[a-z-]+-aichatbot)\.com|hilink\.app|openscience\.fun)$|^([a-z0-9-]+-wecankeepit|bitsin|bloomwinnow|googlong|vid2lang|app-doorsopenbaltimore)\.web\.app$/;
 
 const ours = (host = location.hostname) => OURS.test(host);
 

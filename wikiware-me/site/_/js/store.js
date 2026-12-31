@@ -29,7 +29,8 @@ export async function openBranch(name) {
   return { id: name, app: f.app.stringValue, name: f.name.stringValue, from: JSON.parse(f.from.stringValue), changes: JSON.parse(f.changes.stringValue) };
 }
 export const propose = ({ app, text, why }) => add('proposals', { app, text: cut(text, 30_000), why: cut(why, 4000) });
-export const visited = (app, steps) => add('visits', { app, steps: cut(JSON.stringify(steps.slice(-200)), 60_000) });
+/** A browser run by a program leaves no visit: the nightly run would take a test's wish for a person's. */
+export const visited = async (app, steps) => !globalThis.navigator?.webdriver && add('visits', { app, steps: cut(JSON.stringify(steps.slice(-200)), 60_000) });
 
 /** The sitemap's list: the repositories opened here, latest activity first. */
 const post = async (what, body) => { const res = await fetch(`${PLACE}:${what}?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!res.ok) throw new Error(`${what}: ${res.status}`); return res.json(); };

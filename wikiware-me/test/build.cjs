@@ -35,10 +35,11 @@ const AI = `<script>addEventListener('message',(e)=>{const d=e.data,say=(m)=>e.s
     execFileSync('git', ['init', '-q', dir]); execFileSync('git', ['-C', dir, 'add', '-A']);
   }
   for (const [size, options] of [['desk', { viewport: { width: 1280, height: 860 } }], ['phone', { ...devices['iPhone 14'], defaultBrowserType: undefined }]]) {
-    const context = await browser.newContext(options);
+    const context = await browser.newContext(options), stored = [];
     const open = async (name, more = {}) => {
       const p = await context.newPage(), outside = new Set(), answers = [], asked = [], seen = []; p.on('pageerror', (e) => seen.push(e.message));
       await github({ page: p, S, stem: `someone/${name}`, dir: join(at, name), outside, ...more });
+      await p.route('https://firestore.googleapis.com/**', (r) => { stored.push(r.request().url()); return r.abort(); });   // never the live database
       await p.route('https://bloomwinnow.firebaseapp.com/**', (r) => r.fulfill({ contentType: 'text/html', body: AI }));
       await p.route('https://stand-in.test/**', (r) => { const q = r.request().postDataJSON(); asked.push(q); r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { type: 'bw-done', reply: /Either YES, or NO/.test(q.wish) ? 'YES' : /^Write a passage/.test(q.wish) ? 'The human wants another heading, and it has one now.\nPART: the heading' : answers.shift() || 'Nothing.' } }); });
       await p.goto(`${S}/someone/${name}/ware`);
@@ -73,6 +74,7 @@ const AI = `<script>addEventListener('message',(e)=>{const d=e.data,say=(m)=>e.s
     x = await open('boxes'); ok(`${size}: a page without a word, but with something drawn, is shown`, x.end === 'shown', x.end); await x.p.close();
     x = await open('closed', { license: null }); ok(`${size}: without an open license it does not run`, x.end === 'inspired' && !await x.p.locator('#app').count(), x.end); await x.p.close();
     x = await open('plain'); ok(`${size}: forms of an app that needs no build work too, and send nothing elsewhere`, x.end === 'shown' && await forms(x), x.end); await x.p.close();
+    ok(`${size}: a test's visits are not recorded`, !stored.length, stored.join());
     await context.close();
   }
   await browser.close(); console.log(bad ? `${bad} FAILED` : 'all well'); process.exit(bad ? 1 : 0);

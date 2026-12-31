@@ -62,7 +62,7 @@
 
   function createWebviewPanel(type, title) {
     const frame = document.createElement('iframe'), hears = [];
-    frame.setAttribute('sandbox', 'allow-scripts'); frame.title = title;
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms'); frame.title = title;
     const tab = open(title, frame);
     addEventListener('message', (e) => {
       if (e.source !== frame.contentWindow || !e.data) return;

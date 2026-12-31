@@ -11,13 +11,14 @@ import { diff, doubt, parse, patched, question, reason, replace, withAll } from 
 import { drawPatch } from './repo.js';
 import { reach } from './check.js';
 import { rawOf, textOf } from './twin.js';
+import { make, refused } from './made.js';
 import { active, openBranch, shareBranch, visited } from './store.js';
 
 const json = (path) => fetch(path).then((r) => r.json());
 
 /** Runs `t` in `view`. `how` is what check.js said. Gives a function that takes it all away again. */
 export async function ware(view, t, how) {
-  const frame = el('iframe', { id: 'app', title: t.meta.about || t.stem, sandbox: 'allow-scripts' }), wait = el('p', { id: 'wait', role: 'status' }, t.files ? 'Starting' : 'Fetching the app from GitHub');
+  const frame = el('iframe', { id: 'app', className: how.how === 'build' ? 'covered' : '', title: t.meta.about || t.stem, sandbox: 'allow-scripts allow-forms' }), wait = el('p', { id: 'wait', role: 'status' }, t.files ? 'Starting' : 'Fetching the app from GitHub');
   view.replaceChildren(el('main', { id: 'stage' }, frame, wait));
   const gone = new AbortController(), here = { signal: gone.signal };
   const listen = (on, type, go, more = {}) => on.addEventListener(type, go, { ...here, ...more });
@@ -25,7 +26,14 @@ export async function ware(view, t, how) {
   // ---- The files, and the versions they come in
   const recipe = how.how === 'recipe' ? await json(`/_/apps/${how.id}.json`) : null;
   const at = recipe ? { ...t, sha: recipe.commit } : t, paths = t.tree.filter((f) => !f.dir).map((f) => f.path);
-  const files = recipe ? {} : await reach(how.page, paths, (p) => textOf(t, p));
+  // An app that has to be built is built once before anything else shows, since that says whether it can be, and which files it is made of.
+  const no = (stage, text) => Object.assign(new Error(text), { refused: refused(stage, text) });
+  const built = how.how === 'build', say = (words) => { wait.textContent = `${words}. The first time takes 5 to 60 seconds.`; };
+  let made = null;
+  if (built) { say('Building the app from its source'); made = { all: null, got: await make({ t: at, paths, say }).catch((e) => { throw no(e.stage, e.message); }) }; }
+  const files = recipe ? {} : built ? made.got.source : await reach(how.page, paths, (p) => textOf(t, p));
+  if (built) made.all = files;
+  const same = (a, b) => a === b || (Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((f) => a[f] === b[f]));
   for (const f of recipe?.files || []) {
     let text = await textOf(at, f);
     if (text === undefined) throw new Error('GitHub did not give all of its files.');
@@ -47,26 +55,37 @@ export async function ware(view, t, how) {
   const note = (text) => { if (steps[steps.length - 1] !== text) steps.push(text); };
   listen(document, 'visibilitychange', () => { if (document.hidden && steps.length) { visited(t.stem, steps.splice(0)).catch(() => {}); } });
   /** Runs these files afresh. Gives the first fault that the untouched code does not have, or '' after a quiet spell. */
-  function run(all, quiet = 2000) {
-    waiting?.('stopped'); wait.hidden = false;
+  let asked = 0;
+  async function run(all, quiet = 2000) {
+    waiting?.('stopped'); wait.hidden = false; const mine = ++asked;
+    if (built && !same(made.all, all)) {
+      wait.textContent = 'Building it again';
+      try { const got = await make({ t: at, paths, over: all }); if (mine !== asked) return 'stopped'; made = { all, got }; } catch (e) { if (mine !== asked) return 'stopped'; wait.hidden = true; return `It could not be built: ${e.message.slice(0, 900)}`; }
+    }
     return new Promise((done) => {
       let calm;
       const late = setTimeout(() => end('It did not start within 40 seconds.'), 40_000);
       const end = (fault) => { clearTimeout(late); clearTimeout(calm); if (waiting === end) waiting = null; wait.hidden = true; if (!learning && fault !== 'stopped') { frame.dataset.calm = 'yes'; if (fault) frame.dataset.fault = fault; } done(fault); };
       waiting = end; end.files = all;
       end.ran = () => { wait.hidden = true; clearTimeout(calm); calm = setTimeout(() => end(''), quiet); };
-      delete frame.dataset.calm; delete frame.dataset.fault;
-      frame.src = `/_/run/${recipe ? how.id : 'page'}.html?${Date.now()}`;
+      frame.classList.toggle('covered', built); delete frame.dataset.calm; delete frame.dataset.fault;
+      frame.src = `/_/run/${recipe ? how.id : built ? 'built' : 'page'}.html?${Date.now()}`;
     });
   }
   listen(window, 'message', (e) => {
     if (e.source !== frame.contentWindow || !e.data) return;
     const { wikiware: kind, text } = e.data;
     if (kind === 1) story?.hear(e.data);
-    if (kind === 'hello' && waiting?.files) frame.contentWindow.postMessage({ kind: 'run', files: waiting.files, assets, page: how.page, at: page, raw: rawOf(at) }, '*');
+    if (kind === 'hello' && built && waiting?.files) { const { source, stats, warn, ...job } = made.got; frame.contentWindow.postMessage({ kind: 'run', job }, '*'); } else if (kind === 'hello' && waiting?.files) frame.contentWindow.postMessage({ kind: 'run', files: waiting.files, assets, page: how.page, at: page, raw: rawOf(at) }, '*');
     // The keys go to the app from the start, unless the visitor is already writing somewhere.
     if (kind === 'ran' && (!document.activeElement || document.activeElement === document.body)) frame.focus({ preventScroll: true });
-    if (kind === 'ran') { if (e.data.page) page = String(e.data.page); if (waiting) waiting.ran?.(); else tell(); }
+    // A built page has something to show only a while after it has loaded, and it stays covered until it is known that this is no sign-in.
+    if (built && kind === 'shown') { frame.classList.remove('covered'); if (waiting) waiting.ran?.(); else tell(); }
+    if (built && (kind === 'blank' || kind === 'signin')) {
+      if (made.all === files) giveUp(kind);
+      else { if (kind === 'signin') frame.classList.add('covered'); waiting?.(kind === 'blank' ? 'Its page stays empty.' : 'It opens with a password field, which no page here may have.'); }
+    }
+    if (kind === 'ran' && !built) { if (e.data.page) page = String(e.data.page); if (waiting) waiting.ran?.(); else tell(); }
     if (kind === 'press' && text) note(`Pressed "${String(text).slice(0, 40)}"`);
     if (kind === 'spot') spotted?.(e.data);
     if (kind === 'leave') away_(String(e.data.to));
@@ -75,6 +94,8 @@ export async function ware(view, t, how) {
       if (learning) { usual.add(said); if (e.data.early && recipe) waiting?.(said); } else if (!usual.has(said)) { if (waiting) waiting(said); else note(`Fault: ${said.slice(0, 120)}`); }
     }
   });
+  /** The app as its maker left it shows nothing, or a sign-in: the first page says so instead (main.js). */
+  function giveUp(stage) { if (!gone.signal.aborted) dispatchEvent(new CustomEvent('refused', { detail: { stem: t.stem, ...refused(stage) } })); }
   // A link of the app that leads elsewhere is offered, never followed by itself: the app is a stranger's.
   function away_(to) { let u; try { u = new URL(to); } catch { return; } if (!/^https?:$/.test(u.protocol)) return; box.tell(`That link leads to ${u.hostname}, outside this app.`); offer.replaceChildren(away(u.href, {}, `Open ${u.hostname}`)); }
 

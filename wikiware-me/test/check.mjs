@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { licenceOf } from '../site/_/js/twin.js';
 import { check } from '../site/_/js/check.js';
 const page = (more) => `<html><body><h1>Hi</h1>${more}</body></html>`, module = '<script type="module" src="/src/main.js"></script>';
+const VITE = '{"dependencies":{"react":"18"},"devDependencies":{"vite":"5"}}';
 const CASES = [
   ['a plain page', 'page', { 'index.html': page('<script src="a.js"></script>'), 'a.js': '' }],
   ['modules that a browser can follow', 'page', { 'index.html': page(module), 'src/main.js': "import { a } from './a.js';\nimport 'https://cdn.example/x.js';", 'src/a.js': 'export const a = 1;' }],
@@ -29,11 +30,17 @@ const CASES = [
   ['a list', 'words', { 'readme.md': 'x', 'media/a.svg': '', '.github/workflows/a.yml': '' }],
   ['a long list with scripts to look after it', 'words', { 'README.md': 'x'.repeat(50_000), 'scripts/a.py': '' }],
   ['a few scripts', 'Python', { 'README.md': 'x', 'scripts/a.py': '' }],
+  ['an app made with Vite', 'build:vite', { 'package.json': VITE, 'index.html': page(module), 'src/main.js': "import 'react';" }],
+  ['the same, in a folder beside a playground', 'build:vite', { 'package.json': '{"private":true,"scripts":{"build":"x"}}', 'packages/app/package.json': VITE, 'packages/app/index.html': page('<script type="module" src="./m.tsx"></script>'), 'packages/app/m.tsx': '', 'playground/package.json': VITE, 'playground/index.html': page('') }],
+  ['an app made with Next.js, which has no page file', 'build:next', { 'package.json': '{"scripts":{"build":"next build"},"dependencies":{"next":"14","react":"18"}}', 'pages/index.js': '' }],
+  ['an app made with Gatsby', 'Gatsby', { 'package.json': '{"scripts":{"build":"gatsby build"},"dependencies":{"gatsby":"5","react":"18"}}', 'src/pages/index.js': '' }],
+  ['an app that opens with a sign-in, before its build', 'signin', { 'package.json': VITE, 'index.html': page('<input type="password">' + module), 'src/main.js': "import 'react';" }],
+  ['an app whose maker wants to be left out', undefined, { '.nowikiware': '', 'package.json': VITE, 'index.html': page(module), 'src/main.js': "import 'react';" }],
   ['a sign-in', 'signin', { 'index.html': page('<input type="password">') }],
 ];
 let bad = 0;
 for (const [what, want, files] of CASES) {
-  const got = await check({ paths: Object.keys(files), read: async (p) => files[p] || '' }), as = got.how || got.kind, yes = as === want || (as === 'program' && got.why.includes(` in ${want} `));
+  const got = await check({ paths: Object.keys(files), read: async (p) => files[p] || '' }), as = got.how === 'build' ? `build:${got.app.kind}` : got.how || got.kind, yes = as === want || (as === 'build' && got.why.includes(`with ${want},`)) || (as === 'program' && got.why.includes(` in ${want} `));
   if (!yes) bad += 1;
   console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : `: ${as}, ${got.why}`}`);
 }

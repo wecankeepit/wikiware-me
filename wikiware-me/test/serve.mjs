@@ -10,7 +10,7 @@ export function serve(folder, port = 0) {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     let file = join(folder, 'public', path);
     if (!existsSync(file) || statSync(file).isDirectory()) { if (path.startsWith('/_/')) { res.writeHead(404, { 'Content-Type': 'text/html' }); return res.end('Not found'); } file = join(folder, 'public/index.html'); }
-    for (const h of hosting.headers) if (h.regex ? new RegExp(h.regex).test(path) : fits(h.source, path)) for (const { key, value } of h.headers) res.setHeader(key, value);
+    for (const h of hosting.headers) if (h.regex ? new RegExp(h.regex).test(path) : fits(h.source, path)) for (const { key, value } of h.headers) res.setHeader(key, value.replaceAll('https://wikiware.me', `http://${req.headers.host}`));   // Safari's engine doesn't take 'self' in a sealed frame, so the site's own name stands beside it
     res.writeHead(200, { 'Content-Type': TYPE[extname(file)] || 'application/octet-stream' }); res.end(readFileSync(file));
   });
   return new Promise((yes) => { server.listen(port, '127.0.0.1', () => yes({ port: server.address().port, close: () => server.close() })); });

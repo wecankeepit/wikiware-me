@@ -2,13 +2,16 @@
  * check.js: whether a repository can run on wikiware.me, and how. Technical grounds only; a missing licence fails nobody.
  * The page asks it in the visitor's browser, and test/judge.mjs asks it about the random draw, so both give the same answer.
  *
- *   await check({ repo, paths, read, known })  ->  { how: 'page', page } | { how: 'recipe' | 'live', ...known } | { how: null, kind, why }
+ *   await check({ repo, paths, read, known })  ->  { how: 'page', page } | { how: 'build', app } | { how: 'recipe' | 'live', ...known } | { how: null, kind, why }
  *
  *   paths   every file of the repository
  *   read    async (path) -> its text
- *   kind    the reason in one word, a key of WHY: 'build' and 'source' are what a build step could open
+ *   kind    the reason in one word, a key of WHY
+ *   app     { dir, kind, page }: what run/build/builder.js is to build. Whether that works shows only when it is tried (made.js).
  *   known   what somebody already prepared for this repository (apps.json), if anything
  */
+import { UNABLE, able, choose, find } from '../run/build/find.js';
+
 const NOT_ITS_OWN = /(^|\/)(node_modules|vendor|bower_components|\.venv\w*|venv|site-packages|\.git)\//;
 const HOMES = ['', 'docs/', 'dist/', 'build/', 'public/', 'www/', 'site/', 'html/', 'web/', 'app/', 'src/'];
 const OFF = '.nowikiware';
@@ -50,11 +53,11 @@ const TONGUES = [['JavaScript', /\.([cm]?jsx?|vue|svelte)$/], ['TypeScript', /\.
   ['Go', /\.go$/], ['Rust', /\.rs$/], ['Ruby', /\.rb$/], ['Swift', /\.swift$/], ['Objective-C', /\.mm?$/], ['Scala', /\.scala$/], ['Dart', /\.dart$/], ['Crystal', /\.cr$/], ['shell script', /\.(sh|bash|zsh|ps1|bat)$/]];
 const most = (paths) => TONGUES.map(([name, rule]) => [paths.filter((p) => rule.test(p)).length, name]).sort((a, b) => b[0] - a[0])[0];
 
-const WHY = {
+export const WHY = {
   template: 'Its page is filled in by a server. wikiware.me runs only what a browser can.',
   signin: 'It opens with a password field. A sign-in needs a server of its own, and wikiware.me never asks anybody for a password.',
   server: 'Its page talks to a server of its own, which is not running here.',
-  build: 'It is a web app that has to be built from its source first. wikiware.me can\u2019t do that yet.',
+  build: 'It is a web app that has to be built from its source first, in a way that wikiware.me can\u2019t do yet.',
   missing: 'Its page needs scripts that are not in the repository.',
   empty: 'Its page is empty.',
   extension: 'It is a browser extension, which works only inside a browser\u2019s own window.',
@@ -62,7 +65,7 @@ const WHY = {
   folders: 'It has pages in several places, and wikiware.me can\u2019t tell which of them to open.',
   desktop: 'It is a program for a computer, which opens a window of its own and not a page in a browser.',
   parts: 'It is code for other programs to use, with no page of its own.',
-  source: 'It has to be built from its source first. wikiware.me can\u2019t do that yet.',
+  source: 'It has to be built from its source first, and wikiware.me found no page in it to start from.',
   unity: 'It is a Unity game, which needs the Unity editor to become something that a browser can run.',
   unreal: 'It is an Unreal Engine project, which runs on a computer and not in a browser.',
   android: 'It is an Android app, which runs on a phone and not in a browser.',
@@ -129,6 +132,16 @@ async function reason(own, has, read) {
 
 const no = (kind) => ({ how: null, kind: WHY[kind] ? kind : 'program', why: WHY[kind] || kind });
 
+// What a page without its scripts, or a repository without a page, may still be: an app whose page a build makes.
+const MAY_BUILD = new Set(['build', 'source', 'missing', 'template', 'empty', 'folders']);
+async function build(own, read, kind) {
+  if (!MAY_BUILD.has(kind) && !/written in \w+Script /.test(kind)) return no(kind);
+  const found = await find(own, read), app = choose(found);
+  if (!app) return no(kind);
+  if (able(app)) return { how: 'build', app: { dir: app.dir, kind: app.kind, page: app.page || '' } };
+  return UNABLE[app.kind] ? { how: null, kind: 'build', why: `It is made with ${UNABLE[app.kind]}, which wikiware.me can\u2019t build yet.` } : no(kind);
+}
+
 export async function check({ paths, read, known }) {
   if (paths.some((p) => p === OFF)) return { how: null, off: true, why: 'Its maker has asked wikiware.me to leave it out.' };
   if (known) return known;
@@ -145,9 +158,7 @@ export async function check({ paths, read, known }) {
     if (!found) return { how: 'page', page };
     worst ||= found;
   }
-  if (worst) return no(worst);
-  const why = await reason(own, has, read);
-  return no(why);
+  return build(own, read, worst || await reason(own, has, read));
 }
 
 /** The text files that a page uses, itself first: what runs, and what a visitor may change. `read` gives undefined for a file that isn't there. */

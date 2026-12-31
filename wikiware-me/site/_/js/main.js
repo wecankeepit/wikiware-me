@@ -108,7 +108,7 @@ function landing(typed = '', said = null) {
 let started = '';   // Go was pressed for it, so its app is written without another question
 const github = (stem) => away(`https://github.com/${stem}`, {}, 'Open it on GitHub');
 const refusal = ({ t, how }) => [`${t.stem} can\u2019t run on wikiware.me. ${how.why} `, github(t.stem)];
-const trouble = (e, stem) => (e.kind ? [`${e.message} `, ...(e.kind === 'none' ? [] : [github(stem)])] : (console.error(e), [`Something went wrong here with ${stem}. `, github(stem)]));
+const trouble = (e, stem) => (e.refused ? refusal({ t: { stem }, how: e.refused }) : e.kind ? [`${e.message} `, ...(e.kind === 'none' ? [] : [github(stem)])] : (console.error(e), [`Something went wrong here with ${stem}. `, github(stem)]));
 
 async function show() {
   const mine = ++turn;
@@ -140,8 +140,11 @@ async function show() {
       const end = await ware(view, t, how); if (mine === turn) leave = end; else end();
     } else if (part === 'wiki') { foot([HOME, [`/${t.stem}`, t.stem]], `/${t.stem}/wiki`); const { wiki } = await import('./wiki.js'); if (mine === turn) await wiki(view, t, how, () => mine === turn); }
     else { foot(rest.length ? [HOME, [`/${t.stem}`, t.stem]] : [HOME], `/${t.stem}/wiki`); const { repo } = await import('./repo.js'); if (mine === turn) await repo(view, t, how, part === 'tree' || part === 'blob' ? { kind: part, path: rest.join('/') } : { kind: 'tree', path: '' }, () => mine === turn); }
-  } catch (e) { if (mine === turn) landing(stem, trouble(e, stem)); }
+  } catch (e) { if (mine !== turn) return; if (e.refused) remember(stem, e.refused); landing(stem, trouble(e, stem)); }
 }
+/** What a build showed is as good as what the check says, so the next visit gets the answer at once. Unless another try may help. */
+function remember(stem, { again, ...how }) { if (!again && last?.name === stem.toLowerCase()) last.how = { how: null, ...how }; }
+addEventListener('refused', ({ detail: { stem, ...how } }) => { turn += 1; leave?.(); leave = null; remember(stem, how); landing(stem, refusal({ t: { stem }, how })); });
 function visit(to) { if (to !== location.pathname + location.search) history.pushState(null, '', to); scrollTo(0, 0); show(); }
 addEventListener('go', (e) => visit(e.detail));
 let was = location.pathname + location.search;

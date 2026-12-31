@@ -9,6 +9,7 @@ import { el, link, away } from './dom.js';
 import { ask, ownAI } from './own.js';
 import { FORM, parse, reason, replace } from './changes.js';
 import { reach } from './check.js';
+import { sourcesOf } from '../run/build/find.js';
 import { textOf, twin } from './twin.js';
 
 export const ENDING = '-inspired';
@@ -140,7 +141,7 @@ function press() {
 /** Runs the new page in a sealed frame of that width and uses it. Gives what is wrong. */
 export function used(html, width = 1000) {
   return new Promise((done) => {
-    const frame = el('iframe', { sandbox: 'allow-scripts', title: 'Trying the new app', src: '/_/run/page.html' }), at = html.toLowerCase().lastIndexOf('</body>');
+    const frame = el('iframe', { sandbox: 'allow-scripts allow-forms', title: 'Trying the new app', src: '/_/run/page.html' }), at = html.toLowerCase().lastIndexOf('</body>');
     const page = at < 0 ? html : `${html.slice(0, at)}<script>(${press})();<\/script>${html.slice(at)}`;
     frame.tabIndex = -1; frame.setAttribute('aria-hidden', 'true');
     frame.style.cssText = `position:absolute;top:0;left:-3000px;width:${width}px;height:700px;border:0`;
@@ -161,6 +162,7 @@ export async function textsOf({ t, how }) {
   if (t.files) return t.files;
   const paths = t.tree.filter((f) => !f.dir).map((f) => f.path), read = (p) => textOf(t, p);
   if (how.how === 'page') return reach(how.page, paths, read);
+  if (how.how === 'build') return Object.fromEntries((await Promise.all([...paths.filter((x) => /^readme[^/]*$/i.test(x)).slice(0, 1), ...sourcesOf(how.app, paths)].map(async (p) => [p, await read(p)]))).filter(([, text]) => text));
   const recipe = how.how === 'recipe' ? await fetch(`/_/apps/${how.id}.json`).then((r) => r.json()) : null, out = {};
   for (const p of [...(recipe?.shown || []), ...paths.filter((x) => /^(readme[^/]*|package\.json)$/i.test(x))]) { const text = await read(p); if (text) out[p] = text; }
   return out;
